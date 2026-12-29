@@ -784,12 +784,28 @@ function showCall(c){
  if(!c.video)$('camera').hidden=true;
  $('mute').textContent='Bisukan';$('camera').textContent='Kamera mati';$('hear').hidden=true;
 }
+// Server perantara (TURN). Alamat API-nya disimpan di Firestore (config/turn, field "url"),
+// bukan di kode, supaya kunci API tidak ikut terbit di repository publik.
+async function iceConfig(){
+ try{
+  const url=new URL((await getDoc(doc(db,'config','turn'))).data().url.trim());
+  if(url.protocol==='https:'&&url.hostname.endsWith('.metered.live')){
+   const list=await (await fetch(url,{signal:AbortSignal.timeout(5000)})).json();
+   if(Array.isArray(list)&&list.length)return {config:{iceServers:list},turn:true};
+  }
+ }catch(e){}
+ return {config:ICE,turn:false};
+}
+// Pesan gagal yang menyebut apakah server perantara sudah terpakai
+const failText=c=>'Gagal tersambung. Server perantara: '+(c.turn?'aktif':'belum aktif')+'.';
 // Minta izin mikrofon/kamera dan siapkan sambungan
 async function prepare(c){
  const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:c.video?{facingMode:'user'}:false});
  if(call!==c){stream.getTracks().forEach(t=>t.stop());throw new Error('batal')}
  c.stream=stream;$('local').srcObject=stream;
- c.pc=new RTCPeerConnection(ICE);
+ const ice=await iceConfig();
+ if(call!==c){stream.getTracks().forEach(t=>t.stop());throw new Error('batal')}
+ c.turn=ice.turn;c.pc=new RTCPeerConnection(ice.config);
  stream.getTracks().forEach(t=>c.pc.addTrack(t,stream));
  // dipanggil sekali per trek (suara, gambar), jadi sumber video cukup dipasang sekali
  c.pc.ontrack=e=>{
@@ -803,7 +819,7 @@ async function prepare(c){
   const st=c.pc.connectionState;
   if(st==='connected'){clearTimeout(c.timer);callState('Tersambung')}
   else if(st==='disconnected')callState('Koneksi terputus, mencoba lagi...');
-  else if(st==='failed')endCall('Gagal tersambung. Coba jaringan Wi-Fi.');
+  else if(st==='failed')endCall(failText(c));
  };
 }
 // Tunggu alamat jaringan terkumpul (paling lama 3 detik) supaya cukup sekali kirim
@@ -838,6 +854,7 @@ async function startCall(video){
    if(d.status==='ended')endCall('Panggilan berakhir.',false);
    else if(d.status==='answered'&&!c.answered){
     c.answered=true;clearTimeout(c.timer);callState('Menyambungkan...');
+    c.timer=setTimeout(()=>{if(c.pc.connectionState!=='connected')endCall(failText(c))},30000);
     try{await c.pc.setRemoteDescription({type:'answer',sdp:await openSignal(d.answer,other,other+'>'+me+'>'+c.id)})}
     catch(e){endCall('Jawaban tidak bisa dibuka.')}
    }
@@ -873,6 +890,7 @@ $('accept').onclick=async()=>{
   const answer=await sealSignal(c.pc.localDescription.sdp,c.other,me+'>'+c.other+'>'+c.id);
   if(call!==c)return;
   await setDoc(callRef(c.other),{status:'answered',answer},{merge:true});
+  if(c.pc.connectionState!=='connected')c.timer=setTimeout(()=>{if(c.pc.connectionState!=='connected')endCall(failText(c))},30000);
  }catch(e){if(call===c)endCall(mediaError(e))}
 };
 // Akhiri panggilan; tell=true memberi tahu pihak lain
@@ -881,7 +899,7 @@ async function endCall(message,tell=true){
  call=null;clearTimeout(c.timer);c.stop?.();c.pc?.close();c.stream?.getTracks().forEach(t=>t.stop());
  $('remote').srcObject=$('local').srcObject=null;
  callState(message||'');$('accept').hidden=$('mute').hidden=$('camera').hidden=$('hear').hidden=true;
- setTimeout(()=>{if(!call)$('call').hidden=true},1500);
+ setTimeout(()=>{if(!call)$('call').hidden=true},message?.startsWith('Gagal')?5000:1500);
  if(tell&&(c.sent||c.incoming))try{await setDoc(callRef(c.other),{status:'ended'},{merge:true})}catch(e){}
 }
 $('voiceCall').onclick=()=>startCall(false);
