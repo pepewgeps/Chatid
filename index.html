@@ -161,6 +161,8 @@ nav button[aria-current=page]{color:var(--accent);font-weight:700}
 .b.me{background:var(--me);color:var(--mefg);align-self:flex-end}
 #room header{background:var(--wood);color:#fff}
 #room header button{color:#fff}
+#room header{gap:4px}
+#room header h1{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:18px;padding-left:4px}
 #send{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
 #text{flex:1}
 #attach{display:grid;place-items:center;min-width:44px;font-size:26px;color:var(--accent);cursor:pointer}
@@ -173,11 +175,31 @@ nav button[aria-current=page]{color:var(--accent);font-weight:700}
 #viewer button{color:#fff}
 #viewer .primary{padding:0 28px}
 </style>
+<style>
+/* Layar panggilan: video teman memenuhi layar, video sendiri kecil di pojok */
+#call{position:fixed;inset:0;z-index:10;background:#1c120b;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 40px) 20px calc(env(safe-area-inset-bottom) + 36px)}
+#call[hidden],#call [hidden]{display:none}
+#remote{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#call.audio #remote{opacity:0;pointer-events:none}
+#local{position:absolute;right:16px;top:calc(env(safe-area-inset-top) + 16px);width:100px;height:136px;object-fit:cover;border-radius:14px;transform:scaleX(-1);z-index:1}
+#call.audio #local{display:none}
+.callTop,.callBtns{position:relative;z-index:1;text-align:center;text-shadow:0 1px 4px #000}
+.callTop h2{font-size:26px}
+.callBtns{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+.callBtns button{min-width:76px;min-height:56px;border-radius:28px;background:#ffffff33;color:#fff;padding:0 18px}
+.callBtns #accept{background:#1f9d55}.callBtns #hangup{background:#d9482f}
+</style>
+<!-- Panggilan suara dan video -->
+<div id="call" hidden>
+  <video id="remote" autoplay playsinline></video><video id="local" autoplay playsinline muted></video>
+  <div class="callTop"><h2 id="callName"></h2><p id="callState" role="status"></p></div>
+  <div class="callBtns"><button id="accept">Terima</button><button id="mute">Bisukan</button><button id="camera">Kamera mati</button><button id="hear" hidden>Nyalakan suara</button><button id="hangup">Akhiri</button></div>
+</div>
 <!-- Penampil foto -->
 <div id="viewer" hidden><img id="viewImg" alt="Foto"><div><button type="button" id="viewClose">Tutup</button><button type="button" class="primary" id="viewSend">Kirim</button></div></div>
 <!-- Ruang chat. Tombol gembok menampilkan kode keamanan. -->
 <section class="screen" id="room">
-  <header><button id="back" aria-label="Kembali">‹</button><div class="av" id="roomAv"></div><h1 id="name"></h1><button id="safety" aria-label="Kode keamanan">🔒</button></header>
+  <header><button id="back" aria-label="Kembali">‹</button><div class="av" id="roomAv"></div><h1 id="name"></h1><button id="voiceCall" aria-label="Telepon suara">📞</button><button id="videoCall" aria-label="Video call">🎥</button><button id="safety" aria-label="Kode keamanan">🔒</button></header>
   <div id="msgs"></div>
   <form id="send"><label id="attach" aria-label="Kirim foto">＋<input id="pic" type="file" accept="image/*" hidden></label><input id="text" maxlength="2000" placeholder="Tulis pesan" autocomplete="off" aria-label="Pesan"><button class="primary">Kirim</button></form>
 </section>
@@ -290,7 +312,7 @@ const opts={
 };
 // Keadaan aplikasi: me = nomor sendiri, peer = nomor lawan chat, people = profil yang dipantau,
 // stopList/stopRoom = fungsi untuk berhenti memantau Firestore.
-let pending=null,summaries=new Map(),query_='',myMark=0,wall='',openDoor=false,keys=null,roomDocs=[],theme={},chats=[],myPhoto='',people=new Map(),me=null,peer=null,confirmation=null,verifier=null,stopList=null,stopRoom=null;
+let call=null,stopCalls=null,pending=null,summaries=new Map(),query_='',myMark=0,wall='',openDoor=false,keys=null,roomDocs=[],theme={},chats=[],myPhoto='',people=new Map(),me=null,peer=null,confirmation=null,verifier=null,stopList=null,stopRoom=null;
 try{theme=JSON.parse(localStorage.getItem('chatid-theme'))||{}}catch(e){}
 
 // Terapkan tema tersimpan ke tampilan. Warna bebas (accent, me, them, bg) mengalahkan pilihan siap pakai.
@@ -611,6 +633,7 @@ onAuthStateChanged(auth,async user=>{
  stopList?.();stopList=null;
  people.forEach(p=>p.stop?.());people.clear();summaries.forEach(c=>c.stops.forEach(f=>f()));summaries.clear();chats=[];myPhoto='';peer=null;
  me=user?.phoneNumber||null;
+ endCall('',false);$('call').hidden=true;stopCalls?.();stopCalls=null;
  photoCache.clear();$('viewer').hidden=true;pending=null;
  $('list').replaceChildren();$('doors').replaceChildren();$('msgs').replaceChildren();$('myName').value='';
  if(!me){$('codeForm').hidden=true;$('code').value='';go('login');return}
@@ -620,6 +643,7 @@ onAuthStateChanged(auth,async user=>{
  try{keys=await loadKeys(me);await setDoc(doc(db,'users',me),{pub:keys.pub},{merge:true})}
  catch(err){alert('Kunci enkripsi gagal disiapkan. '+explain(err))}
  renderRoom();summaries.forEach((c,n)=>summarize(n));
+ if(keys)watchCalls();
  paint($('myAv'),me,'');watch(me);
  if(openDoor){openDoor=false;$('door').hidden=false;setTimeout(()=>$('door').hidden=true,3500)}
  stopList=onSnapshot(query(collection(db,'chats'),where('members','array-contains',me)),snap=>{
@@ -728,6 +752,144 @@ $('pic').onchange=async e=>{
  const f=e.target.files[0];e.target.value='';if(!f)return;
  try{view(await shrink(f),true)}catch(x){alert('Foto tidak bisa dibaca.')}
 };
+// ---- Panggilan suara dan video (WebRTC) ----
+// Suara dan gambar mengalir langsung antar perangkat dan terenkripsi oleh WebRTC (DTLS-SRTP).
+// Firestore hanya perantara "perkenalan" (calls/{chatId}); isinya (SDP) dienkripsi dengan kunci chat.
+// Tanpa server TURN, sebagian jaringan seluler tidak bisa tersambung.
+const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
+const RING_MS=45000;
+async function sealSignal(sdp,other,aad){
+ const key=await sharedKey(keys.priv,info(other).pub,chatId(me,other)),iv=crypto.getRandomValues(new Uint8Array(12));
+ const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode(aad)},key,enc.encode(sdp));
+ return b64(iv)+'.'+b64Big(ct);
+}
+async function openSignal(sealed,other,aad){
+ const [iv,ct]=sealed.split('.'),key=await sharedKey(keys.priv,info(other).pub,chatId(me,other));
+ return dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(iv),additionalData:enc.encode(aad)},key,unb64(ct)));
+}
+// Kunci publik teman mungkin belum termuat saat panggilan masuk
+async function waitPub(n){
+ watch(n);
+ for(let i=0;i<50&&!info(n).pub;i++)await new Promise(r=>setTimeout(r,100));
+ if(!info(n).pub)throw new Error('Teman belum punya kunci enkripsi.');
+ await remember(n,info(n).pub);
+}
+const callRef=n=>doc(db,'calls',chatId(me,n));
+const callState=t=>$('callState').textContent=t;
+function showCall(c){
+ $('call').hidden=false;$('call').className=c.video?'':'audio';
+ $('callName').textContent=label(c.other);
+ $('accept').hidden=!c.incoming||c.accepted;
+ $('mute').hidden=$('camera').hidden=c.incoming&&!c.accepted;
+ if(!c.video)$('camera').hidden=true;
+ $('mute').textContent='Bisukan';$('camera').textContent='Kamera mati';$('hear').hidden=true;
+}
+// Minta izin mikrofon/kamera dan siapkan sambungan
+async function prepare(c){
+ const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:c.video?{facingMode:'user'}:false});
+ if(call!==c){stream.getTracks().forEach(t=>t.stop());throw new Error('batal')}
+ c.stream=stream;$('local').srcObject=stream;
+ c.pc=new RTCPeerConnection(ICE);
+ stream.getTracks().forEach(t=>c.pc.addTrack(t,stream));
+ // dipanggil sekali per trek (suara, gambar), jadi sumber video cukup dipasang sekali
+ c.pc.ontrack=e=>{
+  const v=$('remote');if(v.srcObject===e.streams[0])return;
+  v.srcObject=e.streams[0];
+  // tombol "Nyalakan suara" hanya jika browser menolak memutar otomatis
+  v.play().catch(err=>{if(err.name==='NotAllowedError')$('hear').hidden=false});
+ };
+ c.pc.onconnectionstatechange=()=>{
+  if(call!==c)return;
+  const st=c.pc.connectionState;
+  if(st==='connected'){clearTimeout(c.timer);callState('Tersambung')}
+  else if(st==='disconnected')callState('Koneksi terputus, mencoba lagi...');
+  else if(st==='failed')endCall('Gagal tersambung. Coba jaringan Wi-Fi.');
+ };
+}
+// Tunggu alamat jaringan terkumpul (paling lama 3 detik) supaya cukup sekali kirim
+function gathered(pc){
+ return new Promise(ok=>{
+  if(pc.iceGatheringState==='complete')return ok();
+  const t=setTimeout(ok,3000);
+  pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);ok()}});
+ });
+}
+// Menelepon
+async function startCall(video){
+ if(call)return;
+ const other=peer;
+ if(!keys||!info(other).pub){alert('Teman perlu membuka ChatID versi terbaru dulu.');return}
+ const c=call={other,video,incoming:false,id:crypto.randomUUID()};
+ showCall(c);callState('Menyiapkan...');
+ try{
+  await remember(other,info(other).pub);
+  await prepare(c);
+  await c.pc.setLocalDescription(await c.pc.createOffer());await gathered(c.pc);
+  const offer=await sealSignal(c.pc.localDescription.sdp,other,me+'>'+other+'>'+c.id);
+  if(call!==c)return;
+  await setDoc(callRef(other),{id:c.id,from:me,to:other,video,status:'ringing',offer,answer:'',at:serverTimestamp()});
+  c.sent=true;
+  if(call!==c){await setDoc(callRef(other),{status:'ended'},{merge:true});return}
+  callState('Memanggil...');
+  c.timer=setTimeout(()=>endCall('Tidak dijawab.'),RING_MS);
+  // pantau jawaban atau penolakan
+  c.stop=onSnapshot(callRef(other),async snap=>{
+   const d=snap.data();if(call!==c||!d||d.id!==c.id)return;
+   if(d.status==='ended')endCall('Panggilan berakhir.',false);
+   else if(d.status==='answered'&&!c.answered){
+    c.answered=true;clearTimeout(c.timer);callState('Menyambungkan...');
+    try{await c.pc.setRemoteDescription({type:'answer',sdp:await openSignal(d.answer,other,other+'>'+me+'>'+c.id)})}
+    catch(e){endCall('Jawaban tidak bisa dibuka.')}
+   }
+  },()=>endCall('Akses ditolak. Cek aturan Firestore.'));
+ }catch(e){if(call===c)endCall(mediaError(e))}
+}
+const mediaError=e=>e.name==='NotAllowedError'?'Izin mikrofon/kamera ditolak.':explain(e);
+// Panggilan masuk: pantau dokumen panggilan yang ditujukan ke nomor ini
+function watchCalls(){
+ stopCalls=onSnapshot(query(collection(db,'calls'),where('to','==',me)),snap=>{
+  const list=snap.docs.map(d=>d.data({serverTimestamps:'estimate'}));
+  if(call?.incoming){
+   const mine=list.find(d=>d.id===call.id);
+   if(mine?.status==='ended')endCall('Panggilan berakhir.',false);
+  }
+  if(call)return;
+  const d=list.find(d=>d.status==='ringing'&&Date.now()-(d.at?.toMillis()||0)<RING_MS);
+  if(!d)return;
+  const c=call={other:d.from,video:d.video,incoming:true,id:d.id,offer:d.offer};
+  watch(d.from);showCall(c);callState(d.video?'Video call masuk':'Telepon masuk');
+  navigator.vibrate?.([300,200,300]);
+  c.timer=setTimeout(()=>endCall('Panggilan tak terjawab.',false),RING_MS);
+ },()=>{});
+}
+$('accept').onclick=async()=>{
+ const c=call;if(!c||!c.incoming||c.accepted)return;
+ c.accepted=true;clearTimeout(c.timer);showCall(c);callState('Menyambungkan...');
+ try{
+  await waitPub(c.other);
+  await prepare(c);
+  await c.pc.setRemoteDescription({type:'offer',sdp:await openSignal(c.offer,c.other,c.other+'>'+me+'>'+c.id)});
+  await c.pc.setLocalDescription(await c.pc.createAnswer());await gathered(c.pc);
+  const answer=await sealSignal(c.pc.localDescription.sdp,c.other,me+'>'+c.other+'>'+c.id);
+  if(call!==c)return;
+  await setDoc(callRef(c.other),{status:'answered',answer},{merge:true});
+ }catch(e){if(call===c)endCall(mediaError(e))}
+};
+// Akhiri panggilan; tell=true memberi tahu pihak lain
+async function endCall(message,tell=true){
+ const c=call;if(!c)return;
+ call=null;clearTimeout(c.timer);c.stop?.();c.pc?.close();c.stream?.getTracks().forEach(t=>t.stop());
+ $('remote').srcObject=$('local').srcObject=null;
+ callState(message||'');$('accept').hidden=$('mute').hidden=$('camera').hidden=$('hear').hidden=true;
+ setTimeout(()=>{if(!call)$('call').hidden=true},1500);
+ if(tell&&(c.sent||c.incoming))try{await setDoc(callRef(c.other),{status:'ended'},{merge:true})}catch(e){}
+}
+$('voiceCall').onclick=()=>startCall(false);
+$('videoCall').onclick=()=>startCall(true);
+$('hangup').onclick=()=>endCall('Panggilan diakhiri.');
+$('hear').onclick=()=>{$('remote').play();$('hear').hidden=true};
+$('mute').onclick=()=>{const t=call?.stream?.getAudioTracks()[0];if(t){t.enabled=!t.enabled;$('mute').textContent=t.enabled?'Bisukan':'Suarakan'}};
+$('camera').onclick=()=>{const t=call?.stream?.getVideoTracks()[0];if(t){t.enabled=!t.enabled;$('camera').textContent=t.enabled?'Kamera mati':'Kamera hidup'}};
 // Menu bawah di tiga tab utama
 for(const id of ['house','home','menu']){
  const nav=el('nav');

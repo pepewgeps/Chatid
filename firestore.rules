@@ -23,6 +23,21 @@ service cloud.firestore {
     }
 
     // Data chat: hanya dua anggotanya yang boleh mengakses
+    // Panggilan: hanya untuk "perkenalan" dua perangkat. Hanya penelepon dan penerima yang boleh mengakses.
+    match /calls/{chatId} {
+      allow read: if request.auth != null
+        && (resource == null || me() == resource.data.from || me() == resource.data.to);
+      allow create, update: if request.auth != null
+        && (me() == request.resource.data.from || me() == request.resource.data.to)
+        && request.resource.data.from != request.resource.data.to
+        && (chatId == request.resource.data.from + '_' + request.resource.data.to
+            || chatId == request.resource.data.to + '_' + request.resource.data.from)
+        && request.resource.data.keys().hasOnly(['id', 'from', 'to', 'video', 'status', 'offer', 'answer', 'at'])
+        && request.resource.data.status in ['ringing', 'answered', 'ended']
+        && request.resource.data.offer.size() <= 40000
+        && request.resource.data.answer.size() <= 40000;
+    }
+
     match /chats/{chatId} {
       allow read: if request.auth != null && me() in resource.data.members;
       allow create, update: if request.auth != null
