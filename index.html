@@ -10,12 +10,12 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ChatID">
-<meta name="claude:search" content="Prototipe aplikasi chat minimalis bernama ChatID. Berisi layar masuk dengan nomor HP, daftar chat, ruang chat, dan pengaturan tema.">
+<meta name="claude:search" content="Prototipe aplikasi chat minimalis bernama ChatID. Berisi layar masuk, rumah berisi pintu tiap teman, daftar pesan, ruang chat, dan pengaturan.">
 <style>
 /* Variabel warna. --accent warna utama, --me gelembung sendiri, --them gelembung teman, --room latar chat. */
-:root{--bg:#fff;--fg:#14161a;--mut:#737985;--line:#ebedf0;--accent:#0f7a5f;--me:#0f7a5f;--mefg:#fff;--them:#eef0f2;--room:#fff}
+:root{--bg:#f7f1e8;--card:#fff;--fg:#2b1d12;--mut:#8b7a68;--line:#eadfce;--accent:#0f7a5f;--me:#0f7a5f;--mefg:#fff;--them:#fff;--room:#f7f1e8;--wood:repeating-linear-gradient(92deg,#0000 0 7px,#3a1c0830 7px 9px,#0000 9px 19px,#ffd9a018 19px 23px,#0000 23px 31px),linear-gradient(90deg,#8a5229,#a86a38 45%,#7c4722)}
 /* Mode gelap mengikuti pengaturan HP. */
-@media (prefers-color-scheme:dark){:root{--bg:#101214;--fg:#eceef1;--mut:#9097a3;--line:#24272c;--them:#22262b;--room:#101214}}
+@media (prefers-color-scheme:dark){:root{--card:#1b1e22;--bg:#101214;--fg:#eceef1;--mut:#9097a3;--line:#24272c;--them:#22262b;--room:#101214}}
 /* Matikan animasi jika "Kurangi Gerakan" aktif. */
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -26,7 +26,7 @@ body{background:var(--bg);color:var(--fg);font:16px/1.4 -apple-system,system-ui,
 header{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}
 header h1{font-size:20px;flex:1}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;min-width:44px}
-input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:22px;padding:10px 16px;min-width:0}
+input{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:22px;padding:10px 16px;min-width:0}
 /* .primary = tombol utama, .note = teks keterangan kecil. */
 .primary{background:var(--accent);color:#fff;border-radius:22px;padding:0 20px;font-weight:600}
 .note{font-size:13px;color:var(--mut)}
@@ -88,22 +88,63 @@ input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--l
 </main>
 
 <style>
-/* Daftar chat dan foto bulat (.av) */
-#list{overflow:auto;flex:1}
-#newChat{display:flex;gap:8px;padding:10px 12px}
-#peer{flex:1}
-.row{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:12px 16px}
+/* Judul besar, kolom cari, dan menu bawah (dipakai tiga tab utama) */
+.title{padding:22px 22px 8px}.title h1{font-size:26px}.title p{color:var(--mut);font-size:14px;min-height:20px}
+.search{margin:4px 22px 6px;flex:none}
+.scroll{flex:1;overflow:auto}
+nav{display:flex;border-top:1px solid var(--line);flex:none}
+nav button{flex:1;min-height:56px;font-size:13px;color:var(--mut)}
+nav button[aria-current=page]{color:var(--accent);font-weight:700}
+/* Foto bulat (.av) */
 .av{width:46px;height:46px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:600;flex:none}
-.row div:last-child{min-width:0;flex:1}
 .av img{width:100%;height:100%;border-radius:50%;object-fit:cover}
-.row p{color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+/* Rumah: satu pintu per teman. .lit = ada pesan baru (cahaya dari celah pintu) */
+#doors{display:grid;grid-template-columns:repeat(3,1fr);gap:18px 14px;padding:14px 22px;align-content:start}
+.d{text-align:center;min-width:0;display:block}
+.d strong,.d span.sub{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.d strong{font-size:14px;margin-top:7px}.d span.sub{font-size:11px;color:var(--mut)}
+.frame{display:block;height:140px;border:5px solid #5d3417;border-bottom-width:3px;border-radius:52px 52px 4px 4px;position:relative;background:#ffd877;perspective:500px}
+.leaf{position:absolute;inset:0;border-radius:46px 46px 0 0;background:var(--wood);transform-origin:left;transition:transform .5s ease-in}
+.leaf .av{position:absolute;left:50%;top:20px;margin-left:-22px;width:44px;height:44px;border:2px solid #f3dfb5}
+.leaf::after{content:'';position:absolute;right:11px;top:80px;width:7px;height:20px;border-radius:4px;background:#f0d27a}
+.lit{box-shadow:0 0 22px 6px #ffc54d99;border-color:#ffd877}
+.lit .leaf{inset:0 7px 5px 0}
+.opening .leaf{transform:rotateY(-75deg)}
+.badge{position:absolute;right:-9px;top:8px;background:#d9482f;color:#fff;border-radius:12px;min-width:23px;line-height:23px;font-size:12px;font-weight:700;padding:0 4px}
+.frame.add{background:none;border:2px dashed var(--mut);color:var(--mut);font-size:36px;display:grid;place-items:center}
+/* Pesan: daftar chat dengan pintu kecil */
+.row{display:flex;gap:14px;align-items:center;width:100%;text-align:left;padding:12px 22px;border-bottom:1px solid var(--line)}
+.mini{width:48px;height:60px;border-radius:24px 24px 4px 4px;border:3px solid #5d3417;background:var(--wood);display:grid;place-items:center;flex:none}
+.mini .av{width:32px;height:32px;font-size:13px}
+.mini.lit{border-color:#ffd877}
+.row .t{flex:1;min-width:0;display:block}
+.row .t strong,.row .t span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .t span{color:var(--mut);font-size:14px}
+.row.new .t span{color:var(--fg);font-weight:600}
+.row .side{font-size:13px;color:var(--mut);text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.row .side .badge{position:static;line-height:21px;min-width:21px}
+#home{position:relative}
+#fab{position:absolute;right:22px;bottom:calc(env(safe-area-inset-bottom) + 74px);width:56px;height:56px;border-radius:50%;background:var(--accent);color:#fff;font-size:30px;box-shadow:0 4px 14px #0004}
+#newChat{display:flex;gap:8px;padding:16px}
+#peer{flex:1}
 </style>
-<!-- Layar 2: daftar chat dan kolom untuk memulai chat baru -->
+<!-- Layar 2: Rumah, satu pintu untuk tiap teman -->
+<section class="screen" id="house">
+  <div class="title"><h1>Rumahmu</h1><p id="houseInfo"></p></div>
+  <input class="search" type="search" placeholder="Cari teman..." aria-label="Cari teman">
+  <div class="scroll"><div id="doors"></div></div>
+</section>
+<!-- Layar 3: Pesan, daftar chat -->
 <section class="screen" id="home">
-  <header><h1>Chat</h1><button data-go="profile">Profil</button><button data-go="settings">Tema</button></header>
+  <div class="title"><h1>Pesan</h1><p id="listInfo"></p></div>
+  <input class="search" type="search" placeholder="Cari teman..." aria-label="Cari teman">
+  <div class="scroll" id="list"></div>
+  <button id="fab" data-go="add" aria-label="Chat baru">+</button>
+</section>
+<!-- Layar tambah teman: mulai chat dengan nomor baru -->
+<section class="screen" id="add">
+  <header><button data-go="home" aria-label="Kembali">‹</button><h1>Teman baru</h1></header>
   <form id="newChat"><input id="peer" type="tel" placeholder="Nomor teman, mis. +1 650 555 3435" aria-label="Nomor teman"><button class="primary">Chat</button></form>
-  <div id="list"></div>
-  <p class="note" style="padding:12px 16px"><span id="who"></span> Versi uji coba: pesan baru terenkripsi end-to-end, belum diaudit.</p>
 </section>
 
 <style>
@@ -113,12 +154,14 @@ input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--l
 .b.sys{align-self:center;background:none;color:var(--mut);font-size:13px;text-align:center}
 .b small{display:block;text-align:right;font-size:11px;opacity:.75;margin-top:2px}
 .b.me{background:var(--me);color:var(--mefg);align-self:flex-end}
+#room header{background:var(--wood);color:#fff}
+#room header button{color:#fff}
 #send{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
 #text{flex:1}
 </style>
-<!-- Layar 3: ruang chat. Tombol gembok menampilkan kode keamanan. -->
+<!-- Ruang chat. Tombol gembok menampilkan kode keamanan. -->
 <section class="screen" id="room">
-  <header><button data-go="home" aria-label="Kembali">‹</button><div class="av" id="roomAv"></div><h1 id="name"></h1><button id="safety" aria-label="Kode keamanan">🔒</button></header>
+  <header><button id="back" aria-label="Kembali">‹</button><div class="av" id="roomAv"></div><h1 id="name"></h1><button id="safety" aria-label="Kode keamanan">🔒</button></header>
   <div id="msgs"></div>
   <form id="send"><input id="text" maxlength="2000" placeholder="Tulis pesan" autocomplete="off" aria-label="Pesan"><button class="primary">Kirim</button></form>
 </section>
@@ -130,9 +173,33 @@ input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--l
 #myAv{width:96px;height:96px;font-size:32px}
 #photoLabel{color:var(--accent);min-height:44px;display:flex;align-items:center;cursor:pointer}
 </style>
-<!-- Layar 4: ubah foto dan nama, serta keluar -->
+<!-- Layar Pengaturan: pintu masuk ke profil, tema, privasi, Pro, dan keluar -->
+<section class="screen" id="menu">
+  <div class="title"><h1>Pengaturan</h1><p></p></div>
+  <div class="scroll">
+    <button class="row" data-go="profile"><div class="av" id="menuAv"></div><span class="t"><strong id="menuName">Profil</strong><span>Ubah nama dan foto</span></span>›</button>
+    <button class="row" data-go="settings"><span class="t"><strong>Tema</strong><span>Warna, latar, gelembung</span></span>›</button>
+    <button class="row" data-go="privacy"><span class="t"><strong>Privasi</strong><span>Tanda dibaca, kode keamanan</span></span>›</button>
+    <button class="row" data-go="pro"><span class="t"><strong>Versi Pro</strong><span>Gratis selama uji coba</span></span>›</button>
+    <button class="row" id="out"><span class="t"><strong>Keluar</strong><span>Keluar dari akun ini</span></span>›</button>
+    <p class="note" style="padding:16px 22px"><span id="who"></span> Versi uji coba: pesan baru terenkripsi end-to-end, belum diaudit.</p>
+  </div>
+</section>
+<!-- Layar Privasi -->
+<section class="screen" id="privacy">
+  <header><button data-go="menu" aria-label="Kembali">‹</button><h1>Privasi</h1></header>
+  <label class="row"><span class="t"><strong>Tanda dibaca</strong></span><input id="receipts" type="checkbox" style="width:24px;height:24px"></label>
+  <p class="note" style="padding:12px 22px">Jika dimatikan, temanmu tidak tahu kamu sudah membaca, dan kamu juga tidak melihat tanda dibaca mereka.</p>
+  <p class="note" style="padding:0 22px">Kode keamanan: buka sebuah chat lalu tekan 🔒. Angkanya harus sama di HP-mu dan HP temanmu.</p>
+</section>
+<!-- Layar Versi Pro -->
+<section class="screen" id="pro">
+  <header><button data-go="menu" aria-label="Kembali">‹</button><h1>Versi Pro</h1></header>
+  <p style="padding:20px 22px">Warna bebas dan foto latar chat adalah fitur Pro. Selama uji coba, semuanya gratis.</p>
+</section>
+<!-- Layar Profil: ubah foto dan nama -->
 <section class="screen" id="profile">
-  <header><button data-go="home" aria-label="Kembali">‹</button><h1>Profil</h1></header>
+  <header><button data-go="menu" aria-label="Kembali">‹</button><h1>Profil</h1></header>
   <form id="profileForm">
     <div class="av" id="myAv"></div>
     <label id="photoLabel">Ganti foto<input id="photo" type="file" accept="image/*" hidden></label>
@@ -140,7 +207,6 @@ input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--l
     <button class="primary">Simpan</button>
     <p class="note" id="profileMsg" role="status">Nama dan foto bisa dilihat pengguna ChatID yang tahu nomormu.</p>
   </form>
-  <button id="out">Keluar</button>
 </section>
 
 <style>
@@ -159,7 +225,7 @@ input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--l
 </style>
 <!-- Layar 5: tema (tombol pilihan dibuat oleh JavaScript) -->
 <section class="screen" id="settings">
-  <header><button data-go="home" aria-label="Kembali">‹</button><h1>Tema</h1></header>
+  <header><button data-go="menu" aria-label="Kembali">‹</button><h1>Tema</h1></header>
   <div id="preview"><div class="b">Halo, apa kabar?</div><div class="b me">Baik! Temaku baru.</div></div>
   <h2>Warna</h2><div class="opts" data-key="color"></div>
   <h2>Background chat</h2><div class="opts" data-key="room"></div>
@@ -207,7 +273,7 @@ const opts={
 };
 // Keadaan aplikasi: me = nomor sendiri, peer = nomor lawan chat, people = profil yang dipantau,
 // stopList/stopRoom = fungsi untuk berhenti memantau Firestore.
-let peerRead=0,myMark=0,stopRead=null,wall='',openDoor=false,keys=null,roomDocs=[],theme={},chats=[],myPhoto='',people=new Map(),me=null,peer=null,confirmation=null,verifier=null,stopList=null,stopRoom=null;
+let summaries=new Map(),query_='',peerRead=0,myMark=0,stopRead=null,wall='',openDoor=false,keys=null,roomDocs=[],theme={},chats=[],myPhoto='',people=new Map(),me=null,peer=null,confirmation=null,verifier=null,stopList=null,stopRoom=null;
 try{theme=JSON.parse(localStorage.getItem('chatid-theme'))||{}}catch(e){}
 
 // Terapkan tema tersimpan ke tampilan. Warna bebas (accent, me, them, bg) mengalahkan pilihan siap pakai.
@@ -247,7 +313,9 @@ function keepTheme(){apply();try{localStorage.setItem('chatid-theme',JSON.string
 // Buat elemen HTML. Teks diisi lewat textContent sehingga tidak dijalankan sebagai kode.
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
 // Pindah layar; pemantauan pesan dihentikan saat keluar dari ruang chat
+let tab='house'; // tab utama terakhir, tujuan tombol kembali dari ruang chat
 function go(id){
+ if(id==='house'||id==='home')tab=id;
  document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));
  if(id!=='room'&&stopRoom){stopRoom();stopRoom=null;stopRead?.();stopRead=null}
 }
@@ -298,7 +366,8 @@ $('codeForm').onsubmit=async e=>{
  try{await confirmation.confirm($('code').value.trim())}catch(err){openDoor=false;say(explain(err))}
 };
 // Keluar dari akun
-$('out').onclick=()=>signOut(auth);
+$('out').onclick=()=>{if(confirm('Keluar dari ChatID?'))signOut(auth)};
+$('back').onclick=()=>go(tab);
 
 // profil: {name, photo} per nomor
 const info=n=>people.get(n)?.data||{};
@@ -315,15 +384,67 @@ function watch(n){
  p.stop=onSnapshot(doc(db,'users',n),snap=>{
   p.data=snap.data()||{};renderList();
   if(n===peer){renderPeer();renderRoom()}
-  if(n===me){$('myName').value=p.data.name||'';myPhoto=p.data.photo||'';paint($('myAv'),me,myPhoto)}
+  if(n===me){$('myName').value=p.data.name||'';myPhoto=p.data.photo||'';paint($('myAv'),me,myPhoto);paint($('menuAv'),me,myPhoto);$('menuName').textContent=p.data.name||me}
+  else if(summaries.has(n))summarize(n);
  },()=>{});
 }
-// Gambar ulang daftar chat
+// Ringkasan tiap chat: pesan terakhir, jumlah belum dibaca, dan status. Dipantau sekali per teman.
+const receiptsOn=()=>{try{return localStorage.getItem('chatid-receipts')!=='off'}catch(e){return true}};
+const readKey=n=>'chatid-read:'+me+':'+n;
+const localRead=n=>{try{return Number(localStorage.getItem(readKey(n)))||0}catch(e){return 0}};
+function watchChat(n){
+ if(summaries.has(n))return;
+ const id=chatId(me,n),c={msgs:[],mine:0,theirs:0,preview:'',time:0,unread:0,stops:[]};summaries.set(n,c);
+ const ms=snap=>snap.data()?.at?.toMillis()||0;
+ c.stops=[
+  onSnapshot(query(collection(db,'chats',id,'messages'),orderBy('at'),limitToLast(30)),snap=>{c.msgs=snap.docs.map(d=>d.data());summarize(n)},()=>{}),
+  onSnapshot(doc(db,'chats',id,'reads',me),snap=>{c.mine=ms(snap);summarize(n)},()=>{}),
+  onSnapshot(doc(db,'chats',id,'reads',n),snap=>{c.theirs=ms(snap);summarize(n)},()=>{})
+ ];
+}
+// Cuplikan dibuka (didekripsi) di perangkat ini, tidak pernah disimpan di server
+async function summarize(n){
+ const c=summaries.get(n);if(!c||!keys)return;
+ const last=c.msgs.at(-1),run=c.run=(c.run||0)+1;
+ const readUpTo=Math.max(c.mine,localRead(n));
+ c.unread=c.msgs.filter(m=>m.from===n&&m.at&&m.at.toMillis()>readUpTo).length;
+ c.time=last?.at?.toMillis()||Date.now();
+ if(last){
+  const pub=info(n).pub,seen=pub?await remember(n,pub):await load('seen:'+me+':'+n)||[];
+  const text=await readMessage(last,chatId(me,n),seen);
+  if(run!==c.run||summaries.get(n)!==c)return;
+  const tick=last.from!==me?'':receiptsOn()&&last.at&&last.at.toMillis()<=c.theirs?'✓✓ ':'✓ ';
+  c.preview=tick+text;
+ }
+ renderList();
+}
+// Jam untuk hari ini, "Kemarin", atau tanggal
+function when(t){
+ if(!t)return '';
+ const d=new Date(t),days=Math.round((new Date().setHours(0,0,0,0)-new Date(t).setHours(0,0,0,0))/864e5);
+ return days===0?d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):days===1?'Kemarin':d.toLocaleDateString('id-ID',{day:'2-digit',month:'2-digit'});
+}
+const badge=n=>el('span','badge',n>=30?'30+':n);
+// Gambar ulang pintu (Rumah) dan daftar (Pesan)
 function renderList(){
- $('list').replaceChildren(...chats.map(c=>{
-  const other=c.members.find(m=>m!==me),r=el('button','row'),av=el('div','av'),d=el('div');
-  paint(av,other);d.append(el('strong','',label(other)),el('p','',c.last));
-  r.append(av,d);r.onclick=()=>openRoom(other);return r}));
+ const others=chats.map(c=>c.members.find(m=>m!==me)).filter(n=>(label(n)+n).toLowerCase().includes(query_));
+ $('doors').replaceChildren(...others.map(n=>{
+  const c=summaries.get(n)||{},b=el('button','d'),frame=el('span','frame'+(c.unread?' lit':'')),leaf=el('span','leaf'),av=el('span','av');
+  paint(av,n);leaf.append(av);frame.append(leaf);if(c.unread)frame.append(badge(c.unread));
+  b.append(frame,el('strong','',label(n)),el('span','sub',c.unread?c.unread+' pesan baru':when(c.time)));
+  // pintu berayun dulu, baru masuk ke ruang chat
+  b.onclick=()=>{frame.classList.add('opening');setTimeout(()=>openRoom(n),matchMedia('(prefers-reduced-motion:reduce)').matches?0:450)};
+  return b}));
+ const add=el('button','d');add.append(el('span','frame add','+'),el('strong','','Teman baru'));add.onclick=()=>go('add');
+ $('doors').append(add);
+ $('list').replaceChildren(...others.map(n=>{
+  const c=summaries.get(n)||{},r=el('button','row'+(c.unread?' new':'')),mini=el('span','mini'+(c.unread?' lit':'')),av=el('span','av'),t=el('span','t'),side=el('span','side',when(c.time));
+  paint(av,n);mini.append(av);t.append(el('strong','',label(n)),el('span','',c.preview||''));
+  if(c.unread)side.append(badge(c.unread));
+  r.append(mini,t,side);r.onclick=()=>openRoom(n);return r}));
+ const waiting=[...summaries.values()].filter(c=>c.unread).length;
+ $('houseInfo').textContent=waiting?'Ada yang menunggu di '+waiting+' pintu':chats.length?'Semua pesan sudah dibaca':'Belum ada teman. Ketuk pintu + untuk mulai.';
+ $('listInfo').textContent=waiting?waiting+' chat belum dibaca':'';
 }
 // Nama dan foto lawan di bagian atas ruang chat
 function renderPeer(){$('name').textContent=label(peer);paint($('roomAv'),peer)}
@@ -384,7 +505,8 @@ async function renderRoom(){
  const items=await Promise.all(roomDocs.map(async m=>{
   const bubble=el('div',m.from===me?'b me':'b',await readMessage(m,id,seen));
   // status hanya untuk pesan sendiri; at masih kosong berarti belum sampai ke server
-  if(m.from===me)bubble.append(el('small','',!m.at?'🕓 Mengirim':m.at.toMillis()<=peerRead?'✓✓ Dibaca':'✓ Terkirim'));
+  const status=m.from!==me?'':!m.at?' · 🕓 Mengirim':receiptsOn()&&m.at.toMillis()<=peerRead?' · ✓✓ Dibaca':' · ✓ Terkirim';
+  bubble.append(el('small','',(m.at?new Date(m.at.toMillis()).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):'')+status));
   return bubble;
  }));
  if(mine!==turn||other!==peer)return;
@@ -400,6 +522,10 @@ async function markRead(){
  const last=roomDocs.filter(m=>m.from===peer&&m.at).at(-1);
  if(!last||last.at.toMillis()<=myMark)return;
  myMark=last.at.toMillis();
+ // dicatat di perangkat untuk hitungan belum dibaca; ke server hanya jika tanda dibaca aktif
+ try{localStorage.setItem(readKey(peer),myMark)}catch(e){}
+ summarize(peer);
+ if(!receiptsOn())return;
  try{await setDoc(doc(db,'chats',chatId(me,peer),'reads',me),{at:last.at})}catch(e){myMark=0}
 }
 document.addEventListener('visibilitychange',markRead);
@@ -414,21 +540,21 @@ $('safety').onclick=async()=>{
 // Dijalankan saat status login berubah: bersihkan data lama, siapkan kunci, pantau daftar chat
 onAuthStateChanged(auth,async user=>{
  stopList?.();stopList=null;
- people.forEach(p=>p.stop?.());people.clear();chats=[];myPhoto='';peer=null;
+ people.forEach(p=>p.stop?.());people.clear();summaries.forEach(c=>c.stops.forEach(f=>f()));summaries.clear();chats=[];myPhoto='';peer=null;
  me=user?.phoneNumber||null;
- $('list').replaceChildren();$('msgs').replaceChildren();$('myName').value='';
+ $('list').replaceChildren();$('doors').replaceChildren();$('msgs').replaceChildren();$('myName').value='';
  if(!me){$('codeForm').hidden=true;$('code').value='';go('login');return}
  $('who').textContent='Kamu: '+me+'.';
  keys=null;
- go('home');
+ renderList();go('house');
  try{keys=await loadKeys(me);await setDoc(doc(db,'users',me),{pub:keys.pub},{merge:true})}
  catch(err){alert('Kunci enkripsi gagal disiapkan. '+explain(err))}
- renderRoom();
+ renderRoom();summaries.forEach((c,n)=>summarize(n));
  paint($('myAv'),me,'');watch(me);
  if(openDoor){openDoor=false;$('door').hidden=false;setTimeout(()=>$('door').hidden=true,3500)}
  stopList=onSnapshot(query(collection(db,'chats'),where('members','array-contains',me)),snap=>{
   chats=snap.docs.map(d=>d.data({serverTimestamps:'estimate'})).sort((a,b)=>(b.updated?.toMillis()||0)-(a.updated?.toMillis()||0));
-  chats.forEach(c=>watch(c.members.find(m=>m!==me)));
+  chats.forEach(c=>{const n=c.members.find(m=>m!==me);watch(n);watchChat(n)});
   renderList();
  },err=>alert(explain(err)));
 });
@@ -493,6 +619,17 @@ $('send').onsubmit=async e=>{
 };
 
 // Tombol pindah layar dan tombol pilihan tema
+// Menu bawah di tiga tab utama
+for(const id of ['house','home','menu']){
+ const nav=el('nav');
+ for(const [to,text] of [['house','Rumah'],['home','Pesan'],['menu','Pengaturan']]){
+  const b=el('button','',text);b.dataset.go=to;if(to===id)b.setAttribute('aria-current','page');nav.append(b);
+ }
+ $(id).append(nav);
+}
+document.querySelectorAll('.search').forEach(i=>i.oninput=()=>{query_=i.value.trim().toLowerCase();document.querySelectorAll('.search').forEach(o=>o.value=i.value);renderList()});
+$('receipts').checked=receiptsOn();
+$('receipts').onchange=e=>{try{localStorage.setItem('chatid-receipts',e.target.checked?'on':'off')}catch(x){}summaries.forEach((c,n)=>summarize(n))};
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
 document.querySelectorAll('.opts[data-key]').forEach(box=>Object.keys(opts[box.dataset.key]).forEach(k=>{
  const b=el('button','',k);b.type='button';

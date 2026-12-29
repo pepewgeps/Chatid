@@ -19,6 +19,8 @@ Aplikasi chat web yang cepat, ringan, dan sederhana. Masih versi uji coba.
 - Nama dan foto profil
 - Status pesan: mengirim, terkirim, dibaca
 - Tema: pilihan siap pakai, warna bebas, foto latar, dan bentuk gelembung
+- Tiga tab: Rumah (satu pintu per teman), Pesan, dan Pengaturan
+- Jumlah pesan belum dibaca, pencarian teman, dan pilihan mematikan tanda dibaca
 - Animasi pintu kayu saat aplikasi dibuka
 
 ## Pengaturan Firebase
