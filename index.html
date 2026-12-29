@@ -152,7 +152,12 @@ nav button[aria-current=page]{color:var(--accent);font-weight:700}
 #msgs{background-size:cover!important;background-position:center!important;flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:8px;background:var(--room)}
 .b{max-width:80%;padding:9px 13px;border-radius:var(--r,18px);background:var(--them);color:var(--themfg,inherit);align-self:flex-start;overflow-wrap:anywhere}
 .b.sys{align-self:center;background:none;color:var(--mut);font-size:13px;text-align:center}
-.b small{display:block;text-align:right;font-size:11px;opacity:.75;margin-top:2px}
+.b small{display:block;text-align:right;font-size:11px;opacity:.9;margin-top:2px}
+/* Ikon status berbentuk pintu (lihat fungsi tick) */
+.tick{display:inline-flex;gap:1px;vertical-align:-2px;margin-left:4px}
+.tick svg{width:13px;height:15px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linejoin:round}
+.tick.read{color:#8fd8ff;opacity:1}
+.row .tick{margin:0 5px 0 0}.row .tick.read{color:#1f7fd1}
 .b.me{background:var(--me);color:var(--mefg);align-self:flex-end}
 #room header{background:var(--wood);color:#fff}
 #room header button{color:#fff}
@@ -190,6 +195,7 @@ nav button[aria-current=page]{color:var(--accent);font-weight:700}
   <header><button data-go="menu" aria-label="Kembali">‹</button><h1>Privasi</h1></header>
   <label class="row"><span class="t"><strong>Tanda dibaca</strong></span><input id="receipts" type="checkbox" style="width:24px;height:24px"></label>
   <p class="note" style="padding:12px 22px">Jika dimatikan, temanmu tidak tahu kamu sudah membaca, dan kamu juga tidak melihat tanda dibaca mereka.</p>
+  <p class="note" style="padding:0 22px 12px">Ikon status: satu pintu tertutup = terkirim, dua pintu tertutup = sampai di HP teman (saat ia membuka ChatID), dua pintu terbuka biru = dibaca.</p>
   <p class="note" style="padding:0 22px">Kode keamanan: buka sebuah chat lalu tekan 🔒. Angkanya harus sama di HP-mu dan HP temanmu.</p>
 </section>
 <!-- Layar Versi Pro -->
@@ -273,7 +279,7 @@ const opts={
 };
 // Keadaan aplikasi: me = nomor sendiri, peer = nomor lawan chat, people = profil yang dipantau,
 // stopList/stopRoom = fungsi untuk berhenti memantau Firestore.
-let summaries=new Map(),query_='',peerRead=0,myMark=0,stopRead=null,wall='',openDoor=false,keys=null,roomDocs=[],theme={},chats=[],myPhoto='',people=new Map(),me=null,peer=null,confirmation=null,verifier=null,stopList=null,stopRoom=null;
+let summaries=new Map(),query_='',myMark=0,wall='',openDoor=false,keys=null,roomDocs=[],theme={},chats=[],myPhoto='',people=new Map(),me=null,peer=null,confirmation=null,verifier=null,stopList=null,stopRoom=null;
 try{theme=JSON.parse(localStorage.getItem('chatid-theme'))||{}}catch(e){}
 
 // Terapkan tema tersimpan ke tampilan. Warna bebas (accent, me, them, bg) mengalahkan pilihan siap pakai.
@@ -317,7 +323,7 @@ let tab='house'; // tab utama terakhir, tujuan tombol kembali dari ruang chat
 function go(id){
  if(id==='house'||id==='home')tab=id;
  document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));
- if(id!=='room'&&stopRoom){stopRoom();stopRoom=null;stopRead?.();stopRead=null}
+ if(id!=='room'&&stopRoom){stopRoom();stopRoom=null}
 }
 // 08xx dianggap nomor Indonesia
 function normalize(v){
@@ -388,18 +394,45 @@ function watch(n){
   else if(summaries.has(n))summarize(n);
  },()=>{});
 }
+// Status pesan sendiri sebagai ikon pintu:
+// 1 pintu tertutup = terkirim, 2 pintu tertutup = sampai, 2 pintu terbuka (biru) = dibaca
+const STATUS={sending:'Mengirim',sent:'Terkirim',delivered:'Sampai',read:'Dibaca'};
+const DOOR_SHUT='<svg viewBox="0 0 11 13"><path d="M1.5 12V5.5a4 4 0 0 1 8 0V12z"/><path d="M7 8v1.6"/></svg>';
+const DOOR_OPEN='<svg viewBox="0 0 11 13"><path d="M1.5 12V5.5a4 4 0 0 1 8 0V12"/><path d="M1.5 5.5l3.2 1.6v6l-3.2-1.1z" fill="currentColor"/></svg>';
+function tick(state){
+ const t=el('span','tick '+state,state==='sending'?'🕓':'');
+ t.title=STATUS[state];t.setAttribute('role','img');t.setAttribute('aria-label',STATUS[state]);
+ // isi SVG tetap (bukan data pengguna), jadi aman memakai innerHTML
+ if(state!=='sending')t.innerHTML=state==='sent'?DOOR_SHUT:state==='delivered'?DOOR_SHUT+DOOR_SHUT:DOOR_OPEN+DOOR_OPEN;
+ return t;
+}
+// Tentukan status sebuah pesan dari waktu "sampai" dan "dibaca" milik teman
+function statusOf(m,c){
+ if(!m.at)return 'sending';
+ const at=m.at.toMillis();
+ if(receiptsOn()&&at<=c.theirs)return 'read';
+ return at<=Math.max(c.got,c.theirs)?'delivered':'sent';
+}
+// Beri tahu pengirim bahwa pesannya sudah sampai di perangkat ini
+async function markDelivered(n){
+ const c=summaries.get(n),last=c?.msgs.filter(m=>m.from===n&&m.at).at(-1);
+ if(!last||last.at.toMillis()<=c.reported)return;
+ c.reported=last.at.toMillis();
+ try{await setDoc(doc(db,'chats',chatId(me,n),'delivered',me),{at:last.at})}catch(e){c.reported=0}
+}
 // Ringkasan tiap chat: pesan terakhir, jumlah belum dibaca, dan status. Dipantau sekali per teman.
 const receiptsOn=()=>{try{return localStorage.getItem('chatid-receipts')!=='off'}catch(e){return true}};
 const readKey=n=>'chatid-read:'+me+':'+n;
 const localRead=n=>{try{return Number(localStorage.getItem(readKey(n)))||0}catch(e){return 0}};
 function watchChat(n){
  if(summaries.has(n))return;
- const id=chatId(me,n),c={msgs:[],mine:0,theirs:0,preview:'',time:0,unread:0,stops:[]};summaries.set(n,c);
+ const id=chatId(me,n),c={msgs:[],mine:0,theirs:0,got:0,reported:0,preview:'',time:0,unread:0,stops:[]};summaries.set(n,c);
  const ms=snap=>snap.data()?.at?.toMillis()||0;
  c.stops=[
-  onSnapshot(query(collection(db,'chats',id,'messages'),orderBy('at'),limitToLast(30)),snap=>{c.msgs=snap.docs.map(d=>d.data());summarize(n)},()=>{}),
+  onSnapshot(query(collection(db,'chats',id,'messages'),orderBy('at'),limitToLast(30)),snap=>{c.msgs=snap.docs.map(d=>d.data());summarize(n);markDelivered(n)},()=>{}),
   onSnapshot(doc(db,'chats',id,'reads',me),snap=>{c.mine=ms(snap);summarize(n)},()=>{}),
-  onSnapshot(doc(db,'chats',id,'reads',n),snap=>{c.theirs=ms(snap);summarize(n)},()=>{})
+  onSnapshot(doc(db,'chats',id,'reads',n),snap=>{c.theirs=ms(snap);summarize(n);if(n===peer)renderRoom()},()=>{}),
+  onSnapshot(doc(db,'chats',id,'delivered',n),snap=>{c.got=ms(snap);summarize(n);if(n===peer)renderRoom()},()=>{})
  ];
 }
 // Cuplikan dibuka (didekripsi) di perangkat ini, tidak pernah disimpan di server
@@ -413,8 +446,8 @@ async function summarize(n){
   const pub=info(n).pub,seen=pub?await remember(n,pub):await load('seen:'+me+':'+n)||[];
   const text=await readMessage(last,chatId(me,n),seen);
   if(run!==c.run||summaries.get(n)!==c)return;
-  const tick=last.from!==me?'':receiptsOn()&&last.at&&last.at.toMillis()<=c.theirs?'✓✓ ':'✓ ';
-  c.preview=tick+text;
+  c.state=last.from===me?statusOf(last,c):'';
+  c.preview=text;
  }
  renderList();
 }
@@ -439,7 +472,8 @@ function renderList(){
  $('doors').append(add);
  $('list').replaceChildren(...others.map(n=>{
   const c=summaries.get(n)||{},r=el('button','row'+(c.unread?' new':'')),mini=el('span','mini'+(c.unread?' lit':'')),av=el('span','av'),t=el('span','t'),side=el('span','side',when(c.time));
-  paint(av,n);mini.append(av);t.append(el('strong','',label(n)),el('span','',c.preview||''));
+  paint(av,n);mini.append(av);const line=el('span','',c.preview||'');if(c.state)line.prepend(tick(c.state));
+  t.append(el('strong','',label(n)),line);
   if(c.unread)side.append(badge(c.unread));
   r.append(mini,t,side);r.onclick=()=>openRoom(n);return r}));
  const waiting=[...summaries.values()].filter(c=>c.unread).length;
@@ -505,8 +539,9 @@ async function renderRoom(){
  const items=await Promise.all(roomDocs.map(async m=>{
   const bubble=el('div',m.from===me?'b me':'b',await readMessage(m,id,seen));
   // status hanya untuk pesan sendiri; at masih kosong berarti belum sampai ke server
-  const status=m.from!==me?'':!m.at?' · 🕓 Mengirim':receiptsOn()&&m.at.toMillis()<=peerRead?' · ✓✓ Dibaca':' · ✓ Terkirim';
-  bubble.append(el('small','',(m.at?new Date(m.at.toMillis()).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):'')+status));
+  const time=el('small','',m.at?new Date(m.at.toMillis()).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):'');
+  if(m.from===me)time.append(tick(statusOf(m,summaries.get(other)||{theirs:0,got:0})));
+  bubble.append(time);
   return bubble;
  }));
  if(mine!==turn||other!==peer)return;
@@ -563,9 +598,7 @@ onAuthStateChanged(auth,async user=>{
 function openRoom(other){
  peer=other;go('room');stopRoom?.();watch(other);renderPeer();
  roomDocs=[];$('msgs').replaceChildren();
- // pantau sampai pesan mana teman sudah membaca
- peerRead=0;myMark=0;stopRead?.();
- stopRead=onSnapshot(doc(db,'chats',chatId(me,other),'reads',other),snap=>{peerRead=snap.data()?.at?.toMillis()||0;renderRoom()},()=>{});
+ myMark=0;watchChat(other);
  stopRoom=onSnapshot(query(collection(db,'chats',chatId(me,other),'messages'),orderBy('at'),limitToLast(100)),snap=>{
   roomDocs=snap.docs.map(d=>d.data());renderRoom();
  },err=>alert(explain(err)));

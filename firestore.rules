@@ -46,6 +46,17 @@ service cloud.firestore {
           && request.resource.data.at <= request.time;
       }
 
+      // Tanda sampai: tiap anggota hanya boleh menulis tandanya sendiri
+      match /delivered/{phone} {
+        allow read: if request.auth != null && me() in chatId.split('_');
+        allow create, update: if request.auth != null
+          && me() == phone
+          && me() in chatId.split('_')
+          && request.resource.data.keys().hasOnly(['at'])
+          && request.resource.data.at is timestamp
+          && request.resource.data.at <= request.time;
+      }
+
       // Pesan: hanya teks terenkripsi (iv, ct) dan kunci publik (k1, k2). Tidak bisa diubah atau dihapus.
       match /messages/{messageId} {
         allow read: if request.auth != null && me() in chatId.split('_');
