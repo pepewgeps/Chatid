@@ -62,18 +62,19 @@ input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--l
   <header><h1>Chat</h1><button data-go="profile">Profil</button><button data-go="settings">Tema</button></header>
   <form id="newChat"><input id="peer" type="tel" placeholder="Nomor teman, mis. +1 650 555 3435" aria-label="Nomor teman"><button class="primary">Chat</button></form>
   <div id="list"></div>
-  <p class="note" style="padding:12px 16px"><span id="who"></span> Versi uji coba: pesan belum terenkripsi end-to-end.</p>
+  <p class="note" style="padding:12px 16px"><span id="who"></span> Versi uji coba: pesan baru terenkripsi end-to-end, belum diaudit.</p>
 </section>
 
 <style>
 #msgs{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:8px;background:var(--room)}
 .b{max-width:80%;padding:9px 13px;border-radius:var(--r,18px);background:var(--them);align-self:flex-start;overflow-wrap:anywhere}
+.b.sys{align-self:center;background:none;color:var(--mut);font-size:13px;text-align:center}
 .b.me{background:var(--me);color:var(--mefg);align-self:flex-end}
 #send{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
 #text{flex:1}
 </style>
 <section class="screen" id="room">
-  <header><button data-go="home" aria-label="Kembali">‹</button><div class="av" id="roomAv"></div><h1 id="name"></h1></header>
+  <header><button data-go="home" aria-label="Kembali">‹</button><div class="av" id="roomAv"></div><h1 id="name"></h1><button id="safety" aria-label="Kode keamanan">🔒</button></header>
   <div id="msgs"></div>
   <form id="send"><input id="text" maxlength="2000" placeholder="Tulis pesan" autocomplete="off" aria-label="Pesan"><button class="primary">Kirim</button></form>
 </section>
@@ -131,7 +132,7 @@ const opts={
  room:{Polos:'',Hangat:'#f6efe3',Langit:'#e3eff8',Malam:'#171c2b'},
  shape:{Bulat:'18px',Sedang:'10px',Kotak:'3px'}
 };
-let theme={},chats=[],myPhoto='',people=new Map(),me=null,peer=null,confirmation=null,verifier=null,stopList=null,stopRoom=null;
+let keys=null,roomDocs=[],theme={},chats=[],myPhoto='',people=new Map(),me=null,peer=null,confirmation=null,verifier=null,stopList=null,stopRoom=null;
 try{theme=JSON.parse(localStorage.getItem('chatid-theme'))||{}}catch(e){}
 
 function apply(){
@@ -201,7 +202,7 @@ function watch(n){
  const p={data:{}};people.set(n,p);
  p.stop=onSnapshot(doc(db,'users',n),snap=>{
   p.data=snap.data()||{};renderList();
-  if(n===peer)renderPeer();
+  if(n===peer){renderPeer();renderRoom()}
   if(n===me){$('myName').value=p.data.name||'';myPhoto=p.data.photo||'';paint($('myAv'),me,myPhoto)}
  },()=>{});
 }
@@ -213,13 +214,74 @@ function renderList(){
 }
 function renderPeer(){$('name').textContent=label(peer);paint($('roomAv'),peer)}
 
-onAuthStateChanged(auth,user=>{
+
+// ---- enkripsi end-to-end: ECDH P-256 -> HKDF -> AES-GCM ----
+// kunci privat tidak bisa diekspor dan hanya ada di perangkat ini
+const enc=new TextEncoder(),dec=new TextDecoder();
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+const unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+const idb=new Promise((ok,no)=>{const r=indexedDB.open('chatid',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+async function store(mode,fn){const db_=await idb;return new Promise((ok,no)=>{const t=db_.transaction('kv',mode),r=fn(t.objectStore('kv'));t.oncomplete=()=>ok(r.result);t.onerror=()=>no(t.error)})}
+const load=k=>store('readonly',o=>o.get(k)),save=(k,v)=>store('readwrite',o=>o.put(v,k));
+async function loadKeys(phone){
+ let k=await load('key:'+phone);
+ if(!k){
+  const p=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},false,['deriveBits']);
+  k={priv:p.privateKey,pub:b64(await crypto.subtle.exportKey('raw',p.publicKey))};
+  await save('key:'+phone,k);
+ }
+ return k;
+}
+async function sharedKey(priv,otherPub,id){
+ const pub=await crypto.subtle.importKey('raw',unb64(otherPub),{name:'ECDH',namedCurve:'P-256'},false,[]);
+ const bits=await crypto.subtle.deriveBits({name:'ECDH',public:pub},priv,256);
+ const base=await crypto.subtle.importKey('raw',bits,'HKDF',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:enc.encode(id),info:enc.encode('chatid-v1')},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+// kunci publik teman yang pernah terlihat; perubahan diberi peringatan
+async function remember(phone,pub){
+ const k='seen:'+me+':'+phone,list=await load(k)||[];
+ if(!list.includes(pub)){list.push(pub);await save(k,list)}
+ return list;
+}
+async function readMessage(m,id,seen){
+ if(m.text!=null)return m.text+' (tidak terenkripsi)';
+ const mine=m.from===me,own=mine?m.k1:m.k2,other=mine?m.k2:m.k1;
+ if(own!==keys.pub||!seen.includes(other))return '🔒 Tidak bisa dibuka di perangkat ini';
+ try{
+  const key=await sharedKey(keys.priv,other,id);
+  const to=mine?id.split('_').find(p=>p!==me):me;
+  const out=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(m.iv),additionalData:enc.encode(m.from+'>'+to)},key,unb64(m.ct));
+  return dec.decode(out);
+ }catch(e){return '⚠️ Pesan rusak atau diubah'}
+}
+let turn=0;
+async function renderRoom(){
+ const mine=++turn,other=peer;if(!other||!keys)return;
+ const pub=info(other).pub,seen=pub?await remember(other,pub):await load('seen:'+me+':'+other)||[];
+ const id=chatId(me,other);
+ const items=await Promise.all(roomDocs.map(async m=>el('div',m.from===me?'b me':'b',await readMessage(m,id,seen))));
+ if(mine!==turn||other!==peer)return;
+ if(seen.length>1)items.unshift(el('div','b sys','⚠️ Kunci keamanan teman pernah berubah. Bandingkan kode 🔒.'));
+ $('msgs').replaceChildren(...items);$('msgs').scrollTop=$('msgs').scrollHeight;
+}
+$('safety').onclick=async()=>{
+ const pub=info(peer).pub;
+ if(!pub){alert('Teman belum punya kunci.');return}
+ const h=new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode([keys.pub,pub].sort().join())));
+ alert('Kode keamanan (harus sama di kedua HP):\n\n'+[...h.slice(0,12)].map(n=>String(n).padStart(3,'0')).join(' '));
+};
+
+onAuthStateChanged(auth,async user=>{
  stopList?.();stopList=null;
  people.forEach(p=>p.stop?.());people.clear();chats=[];myPhoto='';peer=null;
  me=user?.phoneNumber||null;
  $('list').replaceChildren();$('msgs').replaceChildren();$('myName').value='';
  if(!me){$('codeForm').hidden=true;$('code').value='';go('login');return}
  $('who').textContent='Kamu: '+me+'.';
+ keys=null;
+ try{keys=await loadKeys(me);await setDoc(doc(db,'users',me),{pub:keys.pub},{merge:true})}
+ catch(err){alert('Kunci enkripsi gagal disiapkan. '+explain(err))}
  paint($('myAv'),me,'');watch(me);
  go('home');
  stopList=onSnapshot(query(collection(db,'chats'),where('members','array-contains',me)),snap=>{
@@ -231,10 +293,9 @@ onAuthStateChanged(auth,user=>{
 
 function openRoom(other){
  peer=other;go('room');stopRoom?.();watch(other);renderPeer();
- $('msgs').replaceChildren();
+ roomDocs=[];$('msgs').replaceChildren();
  stopRoom=onSnapshot(query(collection(db,'chats',chatId(me,other),'messages'),orderBy('at'),limitToLast(100)),snap=>{
-  $('msgs').replaceChildren(...snap.docs.map(d=>{const m=d.data();return el('div',m.from===me?'b me':'b',m.text)}));
-  $('msgs').scrollTop=$('msgs').scrollHeight;
+  roomDocs=snap.docs.map(d=>d.data());renderRoom();
  },err=>alert(explain(err)));
 }
 
@@ -253,7 +314,7 @@ $('photo').onchange=async e=>{
 };
 $('profileForm').onsubmit=async e=>{
  e.preventDefault();$('profileMsg').textContent='Menyimpan...';
- try{await setDoc(doc(db,'users',me),{name:$('myName').value.trim(),photo:myPhoto});$('profileMsg').textContent='Tersimpan.'}
+ try{await setDoc(doc(db,'users',me),{name:$('myName').value.trim(),photo:myPhoto},{merge:true});$('profileMsg').textContent='Tersimpan.'}
  catch(err){$('profileMsg').textContent=explain(err)}
 };
 $('newChat').onsubmit=e=>{
@@ -265,11 +326,21 @@ $('newChat').onsubmit=e=>{
 $('send').onsubmit=async e=>{
  e.preventDefault();
  const text=$('text').value.trim();if(!text)return;
+ const other=peer,theirs=info(other).pub;
+ if(!keys){alert('Kunci enkripsi belum siap. Muat ulang halaman.');return}
+ if(!theirs){alert('Teman perlu membuka ChatID versi terbaru dulu.');return}
+ if(info(me).pub&&info(me).pub!==keys.pub){alert('Nomor ini sedang dipakai di perangkat lain. Keluar lalu masuk lagi untuk memakai perangkat ini.');return}
  $('text').value='';
- const id=chatId(me,peer),batch=writeBatch(db);
- batch.set(doc(db,'chats',id),{members:[me,peer].sort(),last:text,updated:serverTimestamp()});
- batch.set(doc(collection(db,'chats',id,'messages')),{from:me,text,at:serverTimestamp()});
- try{await batch.commit()}catch(err){$('text').value=text;alert(explain(err))}
+ try{
+  await remember(other,theirs);
+  const id=chatId(me,other),iv=crypto.getRandomValues(new Uint8Array(12));
+  const key=await sharedKey(keys.priv,theirs,id);
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode(me+'>'+other)},key,enc.encode(text));
+  const batch=writeBatch(db);
+  batch.set(doc(db,'chats',id),{members:[me,other].sort(),last:'🔒 Pesan terenkripsi',updated:serverTimestamp()});
+  batch.set(doc(collection(db,'chats',id,'messages')),{from:me,iv:b64(iv),ct:b64(ct),k1:keys.pub,k2:theirs,at:serverTimestamp()});
+  await batch.commit();
+ }catch(err){$('text').value=text;alert(explain(err))}
 };
 
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
