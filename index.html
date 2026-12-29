@@ -108,8 +108,8 @@ input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--l
 
 <style>
 /* Ruang chat dan gelembung pesan (.me = milik sendiri, .sys = pemberitahuan) */
-#msgs{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:8px;background:var(--room)}
-.b{max-width:80%;padding:9px 13px;border-radius:var(--r,18px);background:var(--them);align-self:flex-start;overflow-wrap:anywhere}
+#msgs{background-size:cover!important;background-position:center!important;flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:8px;background:var(--room)}
+.b{max-width:80%;padding:9px 13px;border-radius:var(--r,18px);background:var(--them);color:var(--themfg,inherit);align-self:flex-start;overflow-wrap:anywhere}
 .b.sys{align-self:center;background:none;color:var(--mut);font-size:13px;text-align:center}
 .b.me{background:var(--me);color:var(--mefg);align-self:flex-end}
 #send{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
@@ -148,13 +148,35 @@ input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--l
 .opts{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px}
 .opts button{border:1px solid var(--line);border-radius:14px;padding:0 14px}
 .opts button[aria-pressed=true]{border:2px solid var(--accent)}
+.colors{display:flex;flex-wrap:wrap;gap:16px;padding:0 16px}
+.colors label{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px}
+.colors input{width:52px;height:44px;padding:2px;border-radius:10px}
+#preview{margin:12px 16px 0;padding:12px;border-radius:14px;border:1px solid var(--line);display:flex;flex-direction:column;gap:8px;background:var(--room) center/cover}
+#settings{overflow:auto}
+#settings header,#preview{flex:none}
+.filebtn{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:14px;padding:0 14px;min-height:44px;cursor:pointer}
 </style>
 <!-- Layar 5: tema (tombol pilihan dibuat oleh JavaScript) -->
 <section class="screen" id="settings">
-  <header><button data-go="home" aria-label="Kembali">‹</button><h1>Tema (Pro)</h1></header>
+  <header><button data-go="home" aria-label="Kembali">‹</button><h1>Tema</h1></header>
+  <div id="preview"><div class="b">Halo, apa kabar?</div><div class="b me">Baik! Temaku baru.</div></div>
   <h2>Warna</h2><div class="opts" data-key="color"></div>
   <h2>Background chat</h2><div class="opts" data-key="room"></div>
   <h2>Gelembung</h2><div class="opts" data-key="shape"></div>
+  <h2>Warna bebas (Pro)</h2>
+  <div class="colors">
+    <label>Utama<input type="color" data-color="accent"></label>
+    <label>Gelembungmu<input type="color" data-color="me"></label>
+    <label>Gelembung teman<input type="color" data-color="them"></label>
+    <label>Latar<input type="color" data-color="bg"></label>
+  </div>
+  <h2>Foto latar chat (Pro)</h2>
+  <div class="opts">
+    <label class="filebtn">Pilih foto<input id="wall" type="file" accept="image/*" hidden></label>
+    <button type="button" id="noWall">Hapus foto</button>
+  </div>
+  <div class="opts" style="padding-top:18px;padding-bottom:24px"><button type="button" id="reset">Kembalikan ke awal</button></div>
+  <p class="note" style="padding:0 16px 24px">Tema hanya berlaku di perangkat ini. Versi Pro masih gratis selama uji coba.</p>
 </section>
 
 <script type="module">
@@ -184,18 +206,43 @@ const opts={
 };
 // Keadaan aplikasi: me = nomor sendiri, peer = nomor lawan chat, people = profil yang dipantau,
 // stopList/stopRoom = fungsi untuk berhenti memantau Firestore.
-let openDoor=false,keys=null,roomDocs=[],theme={},chats=[],myPhoto='',people=new Map(),me=null,peer=null,confirmation=null,verifier=null,stopList=null,stopRoom=null;
+let wall='',openDoor=false,keys=null,roomDocs=[],theme={},chats=[],myPhoto='',people=new Map(),me=null,peer=null,confirmation=null,verifier=null,stopList=null,stopRoom=null;
 try{theme=JSON.parse(localStorage.getItem('chatid-theme'))||{}}catch(e){}
 
-// Terapkan tema tersimpan ke tampilan
+// Terapkan tema tersimpan ke tampilan. Warna bebas (accent, me, them, bg) mengalahkan pilihan siap pakai.
 function apply(){
- const s=document.documentElement.style,c=opts.color[theme.color],bg=opts.room[theme.room],dark=theme.room==='Malam';
- if(c){s.setProperty('--accent',c);s.setProperty('--me',c)}
- if(bg){s.setProperty('--room',bg);s.setProperty('--them',dark?'#2b3346':'#fff');$('msgs').style.color=dark?'#eee':'#14161a'}
- else{s.removeProperty('--room');s.removeProperty('--them');$('msgs').style.color=''}
- s.setProperty('--r',opts.shape[theme.shape]||'18px');
- document.querySelectorAll('.opts button').forEach(b=>b.setAttribute('aria-pressed',(theme[b.parentNode.dataset.key]||Object.keys(opts[b.parentNode.dataset.key])[0])===b.textContent));
+ const root=document.documentElement.style;
+ const set=(k,v)=>v?root.setProperty(k,v):root.removeProperty(k);
+ const accent=theme.accent||opts.color[theme.color];
+ const mine=theme.me||accent;
+ const bg=theme.bg||opts.room[theme.room];
+ const them=theme.them||(bg?(readable(bg)==='#fff'?'#2b3346':'#fff'):'');
+ set('--accent',accent);
+ set('--me',mine);set('--mefg',mine?readable(mine):'');
+ set('--them',them);set('--themfg',them?readable(them):'');
+ set('--room',bg);set('--r',opts.shape[theme.shape]||'18px');
+ $('msgs').style.color=bg?readable(bg):'';
+ // foto latar (jika ada) menimpa warna latar
+ for(const box of [$('msgs'),$('preview')])box.style.backgroundImage=wall?'url("'+wall+'")':'';
+ // tandai tombol yang aktif; tidak ada yang ditandai jika memakai warna bebas
+ const custom={color:theme.accent||theme.me,room:theme.bg||theme.them||wall,shape:false};
+ document.querySelectorAll('.opts[data-key] button').forEach(b=>{
+  const key=b.parentNode.dataset.key;
+  b.setAttribute('aria-pressed',!custom[key]&&(theme[key]||Object.keys(opts[key])[0])===b.textContent);
+ });
+ // isi pemilih warna dengan warna yang sedang tampil
+ const css=getComputedStyle(document.documentElement);
+ const now={accent:'--accent',me:'--me',them:'--them',bg:'--room'};
+ document.querySelectorAll('[data-color]').forEach(i=>i.value=css.getPropertyValue(now[i.dataset.color]).trim().replace(/^#fff$/,'#ffffff'));
 }
+// Pilih warna teks (hitam atau putih) yang terbaca di atas warna latar
+function readable(hex){
+ let h=hex.slice(1);if(h.length===3)h=[...h].map(c=>c+c).join('');
+ const [r,g,b]=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16));
+ return r*.299+g*.587+b*.114>150?'#14161a':'#fff';
+}
+// Simpan pilihan tema di perangkat ini
+function keepTheme(){apply();try{localStorage.setItem('chatid-theme',JSON.stringify(theme))}catch(e){}}
 // Buat elemen HTML. Teks diisi lewat textContent sehingga tidak dijalankan sebagai kode.
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
 // Pindah layar; pemantauan pesan dihentikan saat keluar dari ruang chat
@@ -426,11 +473,40 @@ $('send').onsubmit=async e=>{
 
 // Tombol pindah layar dan tombol pilihan tema
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
-document.querySelectorAll('.opts').forEach(box=>Object.keys(opts[box.dataset.key]).forEach(k=>{
+document.querySelectorAll('.opts[data-key]').forEach(box=>Object.keys(opts[box.dataset.key]).forEach(k=>{
  const b=el('button','',k);b.type='button';
- b.onclick=()=>{theme[box.dataset.key]=k;apply();try{localStorage.setItem('chatid-theme',JSON.stringify(theme))}catch(e){}};
+ b.onclick=()=>{
+  const key=box.dataset.key;theme[key]=k;
+  // pilihan siap pakai menghapus warna bebas yang terkait
+  if(key==='color'){delete theme.accent;delete theme.me}
+  if(key==='room'){delete theme.bg;delete theme.them;setWall('')}
+  keepTheme();
+ };
  box.append(b)}));
+// Warna bebas
+document.querySelectorAll('[data-color]').forEach(i=>i.oninput=()=>{theme[i.dataset.color]=i.value;keepTheme()});
+// Foto latar: diperkecil lalu disimpan di perangkat ini saja (tidak diunggah)
+async function setWall(data){
+ wall=data;apply();
+ try{await save('wall',data)}catch(e){alert('Foto latar tidak bisa disimpan.')}
+}
+$('wall').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ const url=URL.createObjectURL(f),img=new Image();
+ try{
+  img.src=url;await img.decode();
+  const k=Math.min(1,1280/Math.max(img.width,img.height)),c=el('canvas');
+  c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  await setWall(c.toDataURL('image/jpeg',.8));
+ }catch(x){alert('Foto tidak bisa dibaca.')}
+ URL.revokeObjectURL(url);e.target.value='';
+};
+$('noWall').onclick=()=>setWall('');
+$('reset').onclick=()=>{theme={};setWall('');keepTheme()};
 apply();
+// muat foto latar yang pernah disimpan
+load('wall').then(d=>{if(d){wall=d;apply()}}).catch(()=>{});
 // Sembunyikan pintu setelah animasi selesai
 setTimeout(()=>$('door').hidden=true,3500);
 </script>

@@ -17,7 +17,7 @@ Aplikasi chat web yang cepat, ringan, dan sederhana. Masih versi uji coba.
 - Login nomor HP (Firebase Authentication)
 - Chat 1-on-1 dengan enkripsi end-to-end
 - Nama dan foto profil
-- Pilihan tema
+- Tema: pilihan siap pakai, warna bebas, foto latar, dan bentuk gelembung
 - Animasi pintu kayu saat aplikasi dibuka
 
 ## Pengaturan Firebase
