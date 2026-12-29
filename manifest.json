@@ -1,0 +1,9 @@
+{
+  "name": "ChatID",
+  "short_name": "ChatID",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0f7a5f",
+  "icons": [{"src": "icon-512.png", "sizes": "512x512", "type": "image/png"}]
+}

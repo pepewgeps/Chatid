@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ChatID</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ChatID">
 <meta name="claude:search" content="Prototipe aplikasi chat minimalis bernama ChatID. Berisi layar masuk dengan nomor HP, daftar chat, ruang chat, dan pengaturan tema.">
 <style>
 :root{--bg:#fff;--fg:#14161a;--mut:#737985;--line:#ebedf0;--accent:#0f7a5f;--me:#0f7a5f;--mefg:#fff;--them:#eef0f2;--room:#fff}
@@ -51,10 +55,11 @@ input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--l
 .row{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:12px 16px}
 .av{width:46px;height:46px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:600;flex:none}
 .row div:last-child{min-width:0;flex:1}
+.av img{width:100%;height:100%;border-radius:50%;object-fit:cover}
 .row p{color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
 </style>
 <section class="screen" id="home">
-  <header><h1>Chat</h1><button data-go="settings">Tema</button><button id="out">Keluar</button></header>
+  <header><h1>Chat</h1><button data-go="profile">Profil</button><button data-go="settings">Tema</button></header>
   <form id="newChat"><input id="peer" type="tel" placeholder="Nomor teman, mis. +1 650 555 3435" aria-label="Nomor teman"><button class="primary">Chat</button></form>
   <div id="list"></div>
   <p class="note" style="padding:12px 16px"><span id="who"></span> Versi uji coba: pesan belum terenkripsi end-to-end.</p>
@@ -68,9 +73,27 @@ input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--l
 #text{flex:1}
 </style>
 <section class="screen" id="room">
-  <header><button data-go="home" aria-label="Kembali">‹</button><h1 id="name"></h1></header>
+  <header><button data-go="home" aria-label="Kembali">‹</button><div class="av" id="roomAv"></div><h1 id="name"></h1></header>
   <div id="msgs"></div>
   <form id="send"><input id="text" maxlength="2000" placeholder="Tulis pesan" autocomplete="off" aria-label="Pesan"><button class="primary">Kirim</button></form>
+</section>
+
+<style>
+#profileForm{display:flex;flex-direction:column;align-items:center;gap:14px;padding:24px 28px}
+#profileForm input[type=text]{width:100%}
+#myAv{width:96px;height:96px;font-size:32px}
+#photoLabel{color:var(--accent);min-height:44px;display:flex;align-items:center;cursor:pointer}
+</style>
+<section class="screen" id="profile">
+  <header><button data-go="home" aria-label="Kembali">‹</button><h1>Profil</h1></header>
+  <form id="profileForm">
+    <div class="av" id="myAv"></div>
+    <label id="photoLabel">Ganti foto<input id="photo" type="file" accept="image/*" hidden></label>
+    <input id="myName" type="text" maxlength="40" placeholder="Nama kamu" aria-label="Nama">
+    <button class="primary">Simpan</button>
+    <p class="note" id="profileMsg" role="status">Nama dan foto bisa dilihat pengguna ChatID yang tahu nomormu.</p>
+  </form>
+  <button id="out">Keluar</button>
 </section>
 
 <style>
@@ -89,7 +112,7 @@ input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--l
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
 import {getAuth,RecaptchaVerifier,signInWithPhoneNumber,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
-import {getFirestore,collection,doc,query,where,orderBy,limitToLast,onSnapshot,writeBatch,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
+import {getFirestore,collection,doc,query,where,orderBy,limitToLast,onSnapshot,writeBatch,serverTimestamp,setDoc} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 
 const app=initializeApp({
   apiKey:'AIzaSyCLJ4YbKogp_9pczyDi44l3h0RkWeisInI',
@@ -108,7 +131,7 @@ const opts={
  room:{Polos:'',Hangat:'#f6efe3',Langit:'#e3eff8',Malam:'#171c2b'},
  shape:{Bulat:'18px',Sedang:'10px',Kotak:'3px'}
 };
-let theme={},me=null,peer=null,confirmation=null,verifier=null,stopList=null,stopRoom=null;
+let theme={},chats=[],myPhoto='',people=new Map(),me=null,peer=null,confirmation=null,verifier=null,stopList=null,stopRoom=null;
 try{theme=JSON.parse(localStorage.getItem('chatid-theme'))||{}}catch(e){}
 
 function apply(){
@@ -166,30 +189,73 @@ $('codeForm').onsubmit=async e=>{
 };
 $('out').onclick=()=>signOut(auth);
 
+// profil: {name, photo} per nomor
+const info=n=>people.get(n)?.data||{};
+const label=n=>info(n).name||n;
+function paint(box,n,photo=info(n).photo){
+ if(photo){const i=el('img');i.alt='';i.src=photo;box.replaceChildren(i)}
+ else box.textContent=info(n).name?.[0]?.toUpperCase()||n.slice(-2);
+}
+function watch(n){
+ if(people.has(n))return;
+ const p={data:{}};people.set(n,p);
+ p.stop=onSnapshot(doc(db,'users',n),snap=>{
+  p.data=snap.data()||{};renderList();
+  if(n===peer)renderPeer();
+  if(n===me){$('myName').value=p.data.name||'';myPhoto=p.data.photo||'';paint($('myAv'),me,myPhoto)}
+ },()=>{});
+}
+function renderList(){
+ $('list').replaceChildren(...chats.map(c=>{
+  const other=c.members.find(m=>m!==me),r=el('button','row'),av=el('div','av'),d=el('div');
+  paint(av,other);d.append(el('strong','',label(other)),el('p','',c.last));
+  r.append(av,d);r.onclick=()=>openRoom(other);return r}));
+}
+function renderPeer(){$('name').textContent=label(peer);paint($('roomAv'),peer)}
+
 onAuthStateChanged(auth,user=>{
  stopList?.();stopList=null;
+ people.forEach(p=>p.stop?.());people.clear();chats=[];myPhoto='';peer=null;
  me=user?.phoneNumber||null;
- $('list').replaceChildren();$('msgs').replaceChildren();
+ $('list').replaceChildren();$('msgs').replaceChildren();$('myName').value='';
  if(!me){$('codeForm').hidden=true;$('code').value='';go('login');return}
  $('who').textContent='Kamu: '+me+'.';
+ paint($('myAv'),me,'');watch(me);
  go('home');
  stopList=onSnapshot(query(collection(db,'chats'),where('members','array-contains',me)),snap=>{
-  const chats=snap.docs.map(d=>d.data({serverTimestamps:'estimate'})).sort((a,b)=>(b.updated?.toMillis()||0)-(a.updated?.toMillis()||0));
-  $('list').replaceChildren(...chats.map(c=>{
-   const other=c.members.find(m=>m!==me),r=el('button','row'),d=el('div');
-   d.append(el('strong','',other),el('p','',c.last));
-   r.append(el('div','av',other.slice(-2)),d);r.onclick=()=>openRoom(other);return r}));
+  chats=snap.docs.map(d=>d.data({serverTimestamps:'estimate'})).sort((a,b)=>(b.updated?.toMillis()||0)-(a.updated?.toMillis()||0));
+  chats.forEach(c=>watch(c.members.find(m=>m!==me)));
+  renderList();
  },err=>alert(explain(err)));
 });
 
 function openRoom(other){
- peer=other;go('room');stopRoom?.();
- $('name').textContent=other;$('msgs').replaceChildren();
+ peer=other;go('room');stopRoom?.();watch(other);renderPeer();
+ $('msgs').replaceChildren();
  stopRoom=onSnapshot(query(collection(db,'chats',chatId(me,other),'messages'),orderBy('at'),limitToLast(100)),snap=>{
   $('msgs').replaceChildren(...snap.docs.map(d=>{const m=d.data();return el('div',m.from===me?'b me':'b',m.text)}));
   $('msgs').scrollTop=$('msgs').scrollHeight;
  },err=>alert(explain(err)));
 }
+
+// foto dipotong persegi dan diperkecil, disimpan langsung di Firestore
+$('photo').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ const url=URL.createObjectURL(f),img=new Image();
+ try{
+  img.src=url;await img.decode();
+  const side=Math.min(img.width,img.height),c=el('canvas');c.width=c.height=128;
+  c.getContext('2d').drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,128,128);
+  myPhoto=c.toDataURL('image/jpeg',.8);paint($('myAv'),me,myPhoto);
+  $('profileMsg').textContent='Tekan Simpan untuk memakai foto ini.';
+ }catch(x){$('profileMsg').textContent='Foto tidak bisa dibaca.'}
+ URL.revokeObjectURL(url);e.target.value='';
+};
+$('profileForm').onsubmit=async e=>{
+ e.preventDefault();$('profileMsg').textContent='Menyimpan...';
+ try{await setDoc(doc(db,'users',me),{name:$('myName').value.trim(),photo:myPhoto});$('profileMsg').textContent='Tersimpan.'}
+ catch(err){$('profileMsg').textContent=explain(err)}
+};
 $('newChat').onsubmit=e=>{
  e.preventDefault();
  const n=normalize($('peer').value);

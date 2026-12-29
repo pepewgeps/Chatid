@@ -3,6 +3,19 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function me() { return request.auth.token.phone_number; }
 
+    match /users/{phone} {
+      allow get: if request.auth != null;
+      allow create, update: if request.auth != null
+        && me() == phone
+        && request.resource.data.keys().hasOnly(['name', 'photo'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 40
+        && request.resource.data.photo is string
+        && request.resource.data.photo.size() <= 40000
+        && (request.resource.data.photo == ''
+            || request.resource.data.photo.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+'));
+    }
+
     match /chats/{chatId} {
       allow read: if request.auth != null && me() in resource.data.members;
       allow create, update: if request.auth != null
