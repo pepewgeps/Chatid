@@ -151,10 +151,13 @@ $('loginForm').onsubmit=async e=>{
  if(!phone){say('Tulis nomor lengkap, mis. +62 812 0000 0000.');return}
  const btn=e.target.querySelector('button');btn.disabled=true;say('Memproses...');
  try{
-  verifier??=new RecaptchaVerifier(auth,'captcha',{size:'invisible'});
+  // elemen baru di setiap percobaan, supaya reCAPTCHA tidak dipasang dua kali
+  try{verifier?.clear()}catch(x){}
+  const box=el('div');$('captcha').replaceChildren(box);
+  verifier=new RecaptchaVerifier(auth,box,{size:'invisible'});
   confirmation=await signInWithPhoneNumber(auth,phone,verifier);
   $('codeForm').hidden=false;say('Masukkan kode verifikasi.');$('code').focus();
- }catch(err){say(explain(err));verifier?.clear();verifier=null;$('captcha').replaceChildren()}
+ }catch(err){say(explain(err))}
  btn.disabled=false;
 };
 $('codeForm').onsubmit=async e=>{
