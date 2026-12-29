@@ -111,6 +111,7 @@ input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--l
 #msgs{background-size:cover!important;background-position:center!important;flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:8px;background:var(--room)}
 .b{max-width:80%;padding:9px 13px;border-radius:var(--r,18px);background:var(--them);color:var(--themfg,inherit);align-self:flex-start;overflow-wrap:anywhere}
 .b.sys{align-self:center;background:none;color:var(--mut);font-size:13px;text-align:center}
+.b small{display:block;text-align:right;font-size:11px;opacity:.75;margin-top:2px}
 .b.me{background:var(--me);color:var(--mefg);align-self:flex-end}
 #send{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
 #text{flex:1}
@@ -206,7 +207,7 @@ const opts={
 };
 // Keadaan aplikasi: me = nomor sendiri, peer = nomor lawan chat, people = profil yang dipantau,
 // stopList/stopRoom = fungsi untuk berhenti memantau Firestore.
-let wall='',openDoor=false,keys=null,roomDocs=[],theme={},chats=[],myPhoto='',people=new Map(),me=null,peer=null,confirmation=null,verifier=null,stopList=null,stopRoom=null;
+let peerRead=0,myMark=0,stopRead=null,wall='',openDoor=false,keys=null,roomDocs=[],theme={},chats=[],myPhoto='',people=new Map(),me=null,peer=null,confirmation=null,verifier=null,stopList=null,stopRoom=null;
 try{theme=JSON.parse(localStorage.getItem('chatid-theme'))||{}}catch(e){}
 
 // Terapkan tema tersimpan ke tampilan. Warna bebas (accent, me, them, bg) mengalahkan pilihan siap pakai.
@@ -248,7 +249,7 @@ function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className
 // Pindah layar; pemantauan pesan dihentikan saat keluar dari ruang chat
 function go(id){
  document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));
- if(id!=='room'&&stopRoom){stopRoom();stopRoom=null}
+ if(id!=='room'&&stopRoom){stopRoom();stopRoom=null;stopRead?.();stopRead=null}
 }
 // 08xx dianggap nomor Indonesia
 function normalize(v){
@@ -380,11 +381,28 @@ async function renderRoom(){
  const mine=++turn,other=peer;if(!other||!keys)return;
  const pub=info(other).pub,seen=pub?await remember(other,pub):await load('seen:'+me+':'+other)||[];
  const id=chatId(me,other);
- const items=await Promise.all(roomDocs.map(async m=>el('div',m.from===me?'b me':'b',await readMessage(m,id,seen))));
+ const items=await Promise.all(roomDocs.map(async m=>{
+  const bubble=el('div',m.from===me?'b me':'b',await readMessage(m,id,seen));
+  // status hanya untuk pesan sendiri; at masih kosong berarti belum sampai ke server
+  if(m.from===me)bubble.append(el('small','',!m.at?'🕓 Mengirim':m.at.toMillis()<=peerRead?'✓✓ Dibaca':'✓ Terkirim'));
+  return bubble;
+ }));
  if(mine!==turn||other!==peer)return;
  if(seen.length>1)items.unshift(el('div','b sys','⚠️ Kunci keamanan teman pernah berubah. Bandingkan kode 🔒.'));
- $('msgs').replaceChildren(...items);$('msgs').scrollTop=$('msgs').scrollHeight;
+ // gulir ke bawah hanya jika pengguna memang sedang di bawah, atau ruang baru dibuka
+ const box=$('msgs'),atBottom=!box.childElementCount||box.scrollHeight-box.scrollTop-box.clientHeight<80;
+ box.replaceChildren(...items);if(atBottom)box.scrollTop=box.scrollHeight;
+ markRead();
 }
+// Tandai pesan teman sudah dibaca: hanya saat ruang chat benar-benar terlihat di layar
+async function markRead(){
+ if(document.visibilityState!=='visible'||!$('room').classList.contains('on'))return;
+ const last=roomDocs.filter(m=>m.from===peer&&m.at).at(-1);
+ if(!last||last.at.toMillis()<=myMark)return;
+ myMark=last.at.toMillis();
+ try{await setDoc(doc(db,'chats',chatId(me,peer),'reads',me),{at:last.at})}catch(e){myMark=0}
+}
+document.addEventListener('visibilitychange',markRead);
 // Kode keamanan: sidik jari dari kedua kunci publik, harus sama di dua HP
 $('safety').onclick=async()=>{
  const pub=info(peer).pub;
@@ -419,6 +437,9 @@ onAuthStateChanged(auth,async user=>{
 function openRoom(other){
  peer=other;go('room');stopRoom?.();watch(other);renderPeer();
  roomDocs=[];$('msgs').replaceChildren();
+ // pantau sampai pesan mana teman sudah membaca
+ peerRead=0;myMark=0;stopRead?.();
+ stopRead=onSnapshot(doc(db,'chats',chatId(me,other),'reads',other),snap=>{peerRead=snap.data()?.at?.toMillis()||0;renderRoom()},()=>{});
  stopRoom=onSnapshot(query(collection(db,'chats',chatId(me,other),'messages'),orderBy('at'),limitToLast(100)),snap=>{
   roomDocs=snap.docs.map(d=>d.data());renderRoom();
  },err=>alert(explain(err)));
@@ -458,7 +479,7 @@ $('send').onsubmit=async e=>{
  if(!keys){alert('Kunci enkripsi belum siap. Muat ulang halaman.');return}
  if(!theirs){alert('Teman perlu membuka ChatID versi terbaru dulu.');return}
  if(info(me).pub&&info(me).pub!==keys.pub){alert('Nomor ini sedang dipakai di perangkat lain. Keluar lalu masuk lagi untuk memakai perangkat ini.');return}
- $('text').value='';
+ $('text').value='';$('msgs').scrollTop=$('msgs').scrollHeight;
  try{
   await remember(other,theirs);
   const id=chatId(me,other),iv=crypto.getRandomValues(new Uint8Array(12));
