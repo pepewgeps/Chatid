@@ -49,7 +49,7 @@ input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--l
 @keyframes swingR{75%{opacity:1}to{transform:rotateY(105deg);filter:brightness(.6);opacity:0}}
 @media (prefers-reduced-motion:reduce){#door{display:none}}
 </style>
-<div id="door" hidden aria-hidden="true"><i></i><i></i></div>
+<div id="door" aria-hidden="true"><i></i><i></i></div>
 
 <style>
 #login{justify-content:center;padding-left:28px;padding-right:28px}
@@ -57,7 +57,7 @@ input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--l
 #login form[hidden]{display:none}
 #login form{display:flex;flex-direction:column;gap:12px;margin:24px 0 12px}
 </style>
-<main class="screen on" id="login">
+<main class="screen" id="login">
   <h1>ChatID</h1>
   <p>Cepat, ringan, sederhana.</p>
   <form id="loginForm">
@@ -305,10 +305,11 @@ onAuthStateChanged(auth,async user=>{
  if(!me){$('codeForm').hidden=true;$('code').value='';go('login');return}
  $('who').textContent='Kamu: '+me+'.';
  keys=null;
+ go('home');
  try{keys=await loadKeys(me);await setDoc(doc(db,'users',me),{pub:keys.pub},{merge:true})}
  catch(err){alert('Kunci enkripsi gagal disiapkan. '+explain(err))}
+ renderRoom();
  paint($('myAv'),me,'');watch(me);
- go('home');
  if(openDoor){openDoor=false;$('door').hidden=false;setTimeout(()=>$('door').hidden=true,3500)}
  stopList=onSnapshot(query(collection(db,'chats'),where('members','array-contains',me)),snap=>{
   chats=snap.docs.map(d=>d.data({serverTimestamps:'estimate'})).sort((a,b)=>(b.updated?.toMillis()||0)-(a.updated?.toMillis()||0));
@@ -375,6 +376,7 @@ document.querySelectorAll('.opts').forEach(box=>Object.keys(opts[box.dataset.key
  b.onclick=()=>{theme[box.dataset.key]=k;apply();try{localStorage.setItem('chatid-theme',JSON.stringify(theme))}catch(e){}};
  box.append(b)}));
 apply();
+setTimeout(()=>$('door').hidden=true,3500);
 </script>
 </body>
 </html>
