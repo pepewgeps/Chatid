@@ -57,6 +57,19 @@ service cloud.firestore {
           && request.resource.data.at <= request.time;
       }
 
+      // Foto: terenkripsi, maksimal sekitar 250 KB per foto. Tidak bisa diubah atau dihapus.
+      match /photos/{photoId} {
+        allow read: if request.auth != null && me() in chatId.split('_');
+        allow create: if request.auth != null
+          && me() in chatId.split('_')
+          && request.resource.data.keys().hasOnly(['from', 'iv', 'ct'])
+          && request.resource.data.from == me()
+          && request.resource.data.iv is string
+          && request.resource.data.iv.size() == 16
+          && request.resource.data.ct is string
+          && request.resource.data.ct.size() <= 400000;
+      }
+
       // Pesan: hanya teks terenkripsi (iv, ct) dan kunci publik (k1, k2). Tidak bisa diubah atau dihapus.
       match /messages/{messageId} {
         allow read: if request.auth != null && me() in chatId.split('_');

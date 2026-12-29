@@ -15,7 +15,7 @@ Aplikasi chat web yang cepat, ringan, dan sederhana. Masih versi uji coba.
 ## Fitur
 
 - Login nomor HP (Firebase Authentication)
-- Chat 1-on-1 dengan enkripsi end-to-end
+- Chat 1-on-1 dengan enkripsi end-to-end, termasuk kirim foto
 - Nama dan foto profil
 - Status pesan berikon pintu: mengirim, terkirim, sampai, dibaca
 - Tema: pilihan siap pakai, warna bebas, foto latar, dan bentuk gelembung

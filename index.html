@@ -163,12 +163,23 @@ nav button[aria-current=page]{color:var(--accent);font-weight:700}
 #room header button{color:#fff}
 #send{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
 #text{flex:1}
+#attach{display:grid;place-items:center;min-width:44px;font-size:26px;color:var(--accent);cursor:pointer}
+.b img{display:block;max-width:100%;max-height:320px;border-radius:10px;cursor:pointer}
+/* Penampil foto layar penuh: dipakai untuk pratinjau sebelum kirim dan melihat foto */
+#viewer{position:fixed;inset:0;z-index:8;background:#000e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px)}
+#viewer[hidden],#viewSend[hidden]{display:none}
+#viewer img{max-width:100%;min-height:0;flex:0 1 auto;object-fit:contain}
+#viewer div{display:flex;gap:12px}
+#viewer button{color:#fff}
+#viewer .primary{padding:0 28px}
 </style>
+<!-- Penampil foto -->
+<div id="viewer" hidden><img id="viewImg" alt="Foto"><div><button type="button" id="viewClose">Tutup</button><button type="button" class="primary" id="viewSend">Kirim</button></div></div>
 <!-- Ruang chat. Tombol gembok menampilkan kode keamanan. -->
 <section class="screen" id="room">
   <header><button id="back" aria-label="Kembali">‹</button><div class="av" id="roomAv"></div><h1 id="name"></h1><button id="safety" aria-label="Kode keamanan">🔒</button></header>
   <div id="msgs"></div>
-  <form id="send"><input id="text" maxlength="2000" placeholder="Tulis pesan" autocomplete="off" aria-label="Pesan"><button class="primary">Kirim</button></form>
+  <form id="send"><label id="attach" aria-label="Kirim foto">＋<input id="pic" type="file" accept="image/*" hidden></label><input id="text" maxlength="2000" placeholder="Tulis pesan" autocomplete="off" aria-label="Pesan"><button class="primary">Kirim</button></form>
 </section>
 
 <style>
@@ -255,7 +266,7 @@ nav button[aria-current=page]{color:var(--accent);font-weight:700}
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
 import {getAuth,RecaptchaVerifier,signInWithPhoneNumber,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
-import {getFirestore,collection,doc,query,where,orderBy,limitToLast,onSnapshot,writeBatch,serverTimestamp,setDoc} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
+import {getFirestore,collection,doc,query,where,orderBy,limitToLast,onSnapshot,writeBatch,serverTimestamp,setDoc,getDoc} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 
 // Sambungan ke project Firebase. Nilai ini boleh publik; keamanan diatur oleh firestore.rules.
 const app=initializeApp({
@@ -279,7 +290,7 @@ const opts={
 };
 // Keadaan aplikasi: me = nomor sendiri, peer = nomor lawan chat, people = profil yang dipantau,
 // stopList/stopRoom = fungsi untuk berhenti memantau Firestore.
-let summaries=new Map(),query_='',myMark=0,wall='',openDoor=false,keys=null,roomDocs=[],theme={},chats=[],myPhoto='',people=new Map(),me=null,peer=null,confirmation=null,verifier=null,stopList=null,stopRoom=null;
+let pending=null,summaries=new Map(),query_='',myMark=0,wall='',openDoor=false,keys=null,roomDocs=[],theme={},chats=[],myPhoto='',people=new Map(),me=null,peer=null,confirmation=null,verifier=null,stopList=null,stopRoom=null;
 try{theme=JSON.parse(localStorage.getItem('chatid-theme'))||{}}catch(e){}
 
 // Terapkan tema tersimpan ke tampilan. Warna bebas (accent, me, them, bg) mengalahkan pilihan siap pakai.
@@ -321,6 +332,7 @@ function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className
 // Pindah layar; pemantauan pesan dihentikan saat keluar dari ruang chat
 let tab='house'; // tab utama terakhir, tujuan tombol kembali dari ruang chat
 function go(id){
+ $('viewer').hidden=true;
  if(id==='house'||id==='home')tab=id;
  document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));
  if(id!=='room'&&stopRoom){stopRoom();stopRoom=null}
@@ -447,7 +459,7 @@ async function summarize(n){
   const text=await readMessage(last,chatId(me,n),seen);
   if(run!==c.run||summaries.get(n)!==c)return;
   c.state=last.from===me?statusOf(last,c):'';
-  c.preview=text;
+  c.preview=text.startsWith(PHOTO)?'📷 Foto':text;
  }
  renderList();
 }
@@ -489,6 +501,7 @@ function renderPeer(){$('name').textContent=label(peer);paint($('roomAv'),peer)}
 // Fungsi bantu: teks <-> byte <-> base64
 const enc=new TextEncoder(),dec=new TextDecoder();
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+const b64Big=b=>{const u=new Uint8Array(b);let t='';for(let i=0;i<u.length;i+=32768)t+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(t)};
 const unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
 // Penyimpanan lokal (IndexedDB) untuk kunci
 const idb=new Promise((ok,no)=>{const r=indexedDB.open('chatid',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
@@ -530,6 +543,27 @@ async function readMessage(m,id,seen){
  }catch(e){return '⚠️ Pesan rusak atau diubah'}
 }
 // turn mencegah hasil lama menimpa hasil yang lebih baru
+// Foto disimpan terpisah (chats/{id}/photos) dan baru diunduh saat ruang chat dibuka.
+// Isi pesan hanya berisi penunjuk ke foto; penunjuk itu pun ikut terenkripsi.
+const PHOTO='\u0000photo:',photoCache=new Map();
+async function readPhoto(m,id,pid){
+ if(photoCache.has(pid))return photoCache.get(pid);
+ const d=(await getDoc(doc(db,'chats',id,'photos',pid))).data();
+ const mine=m.from===me,other=mine?m.k2:m.k1,to=mine?id.split('_').find(p=>p!==me):me;
+ const key=await sharedKey(keys.priv,other,id);
+ const out=dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(d.iv),additionalData:enc.encode(m.from+'>'+to+'>'+pid)},key,unb64(d.ct)));
+ if(!out.startsWith('data:image/jpeg;base64,'))throw new Error('bukan foto');
+ photoCache.set(pid,out);return out;
+}
+// Isi gelembung: teks biasa atau foto
+async function content(m,id,seen){
+ const text=await readMessage(m,id,seen);
+ if(!text.startsWith(PHOTO))return document.createTextNode(text);
+ try{
+  const img=el('img');img.alt='Foto';img.src=await readPhoto(m,id,text.slice(PHOTO.length));
+  img.onclick=()=>view(img.src);return img;
+ }catch(e){return document.createTextNode('📷 Foto tidak bisa dibuka')}
+}
 let turn=0;
 // Buka semua pesan lalu tampilkan
 async function renderRoom(){
@@ -537,7 +571,7 @@ async function renderRoom(){
  const pub=info(other).pub,seen=pub?await remember(other,pub):await load('seen:'+me+':'+other)||[];
  const id=chatId(me,other);
  const items=await Promise.all(roomDocs.map(async m=>{
-  const bubble=el('div',m.from===me?'b me':'b',await readMessage(m,id,seen));
+  const bubble=el('div',m.from===me?'b me':'b');bubble.append(await content(m,id,seen));
   // status hanya untuk pesan sendiri; at masih kosong berarti belum sampai ke server
   const time=el('small','',m.at?new Date(m.at.toMillis()).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):'');
   if(m.from===me)time.append(tick(statusOf(m,summaries.get(other)||{theirs:0,got:0})));
@@ -577,6 +611,7 @@ onAuthStateChanged(auth,async user=>{
  stopList?.();stopList=null;
  people.forEach(p=>p.stop?.());people.clear();summaries.forEach(c=>c.stops.forEach(f=>f()));summaries.clear();chats=[];myPhoto='';peer=null;
  me=user?.phoneNumber||null;
+ photoCache.clear();$('viewer').hidden=true;pending=null;
  $('list').replaceChildren();$('doors').replaceChildren();$('msgs').replaceChildren();$('myName').value='';
  if(!me){$('codeForm').hidden=true;$('code').value='';go('login');return}
  $('who').textContent='Kamu: '+me+'.';
@@ -630,28 +665,69 @@ $('newChat').onsubmit=e=>{
  if(!n||n===me){alert('Masukkan nomor teman yang benar (bukan nomor sendiri).');return}
  $('peer').value='';openRoom(n);
 };
-// Kirim pesan: enkripsi dulu, baru simpan ke Firestore
+// Kirim pesan: enkripsi dulu, baru simpan ke Firestore. photo (opsional) = data URL JPEG.
+// Mengembalikan true jika berhasil.
+async function sendMessage(text,photo){
+ const other=peer,theirs=info(other).pub;
+ if(!keys){alert('Kunci enkripsi belum siap. Muat ulang halaman.');return false}
+ if(!theirs){alert('Teman perlu membuka ChatID versi terbaru dulu.');return false}
+ if(info(me).pub&&info(me).pub!==keys.pub){alert('Nomor ini sedang dipakai di perangkat lain. Keluar lalu masuk lagi untuk memakai perangkat ini.');return false}
+ $('msgs').scrollTop=$('msgs').scrollHeight;
+ try{
+  await remember(other,theirs);
+  const id=chatId(me,other),key=await sharedKey(keys.priv,theirs,id);
+  // setiap enkripsi memakai iv acak baru
+  const seal=async(plain,aad)=>{
+   const iv=crypto.getRandomValues(new Uint8Array(12));
+   const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode(aad)},key,enc.encode(plain));
+   return {iv:b64(iv),ct:b64Big(ct)};
+  };
+  const batch=writeBatch(db);
+  if(photo){
+   const ref=doc(collection(db,'chats',id,'photos'));
+   batch.set(ref,{from:me,...await seal(photo,me+'>'+other+'>'+ref.id)});
+   photoCache.set(ref.id,photo);text=PHOTO+ref.id;
+  }
+  batch.set(doc(db,'chats',id),{members:[me,other].sort(),last:'🔒 Pesan terenkripsi',updated:serverTimestamp()});
+  batch.set(doc(collection(db,'chats',id,'messages')),{from:me,...await seal(text,me+'>'+other),k1:keys.pub,k2:theirs,at:serverTimestamp()});
+  await batch.commit();return true;
+ }catch(err){alert(explain(err));return false}
+}
 $('send').onsubmit=async e=>{
  e.preventDefault();
  const text=$('text').value.trim();if(!text)return;
- const other=peer,theirs=info(other).pub;
- if(!keys){alert('Kunci enkripsi belum siap. Muat ulang halaman.');return}
- if(!theirs){alert('Teman perlu membuka ChatID versi terbaru dulu.');return}
- if(info(me).pub&&info(me).pub!==keys.pub){alert('Nomor ini sedang dipakai di perangkat lain. Keluar lalu masuk lagi untuk memakai perangkat ini.');return}
- $('text').value='';$('msgs').scrollTop=$('msgs').scrollHeight;
- try{
-  await remember(other,theirs);
-  const id=chatId(me,other),iv=crypto.getRandomValues(new Uint8Array(12));
-  const key=await sharedKey(keys.priv,theirs,id);
-  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode(me+'>'+other)},key,enc.encode(text));
-  const batch=writeBatch(db);
-  batch.set(doc(db,'chats',id),{members:[me,other].sort(),last:'🔒 Pesan terenkripsi',updated:serverTimestamp()});
-  batch.set(doc(collection(db,'chats',id,'messages')),{from:me,iv:b64(iv),ct:b64(ct),k1:keys.pub,k2:theirs,at:serverTimestamp()});
-  await batch.commit();
- }catch(err){$('text').value=text;alert(explain(err))}
+ $('text').value='';
+ if(!await sendMessage(text))$('text').value=text;
 };
-
-// Tombol pindah layar dan tombol pilihan tema
+// Penampil foto: pratinjau (ada tombol Kirim) atau hanya melihat
+function view(src,toSend){
+ pending=toSend?src:null;$('viewImg').src=src;$('viewSend').hidden=!toSend;$('viewer').hidden=false;
+}
+$('viewClose').onclick=()=>{pending=null;$('viewer').hidden=true};
+$('viewSend').onclick=async()=>{
+ const photo=pending;if(!photo)return;
+ pending=null;$('viewer').hidden=true;
+ await sendMessage('',photo);
+};
+// Perkecil foto sampai cukup ringan. Menggambar ulang juga membuang data lokasi (EXIF).
+async function shrink(file){
+ const url=URL.createObjectURL(file),img=new Image();
+ try{
+  img.src=url;await img.decode();
+  for(const [max,q] of [[1280,.8],[1024,.75],[800,.7],[640,.6],[480,.5]]){
+   const k=Math.min(1,max/Math.max(img.width,img.height)),c=el('canvas');
+   c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+   c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+   const data=c.toDataURL('image/jpeg',q);
+   if(data.length<=250000)return data;
+  }
+  throw new Error('terlalu besar');
+ }finally{URL.revokeObjectURL(url)}
+}
+$('pic').onchange=async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{view(await shrink(f),true)}catch(x){alert('Foto tidak bisa dibaca.')}
+};
 // Menu bawah di tiga tab utama
 for(const id of ['house','home','menu']){
  const nav=el('nav');
