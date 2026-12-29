@@ -28,6 +28,21 @@ input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--l
 <body>
 
 <style>
+#door{position:fixed;inset:0;z-index:9;perspective:1200px;display:flex;pointer-events:none}
+#door[hidden]{display:none}
+#door i{flex:1;position:relative;background:var(--accent);filter:brightness(1);animation:swingL 1.3s cubic-bezier(.65,0,.35,1) .35s forwards}
+#door i:first-child{transform-origin:left;border-right:1px solid #0004}
+#door i:last-child{transform-origin:right;animation-name:swingR}
+#door i::after{content:'';position:absolute;top:50%;width:10px;height:56px;margin-top:-28px;border-radius:5px;background:#fff;opacity:.85}
+#door i:first-child::after{right:14px}
+#door i:last-child::after{left:14px}
+@keyframes swingL{75%{opacity:1}to{transform:rotateY(-105deg);filter:brightness(.6);opacity:0}}
+@keyframes swingR{75%{opacity:1}to{transform:rotateY(105deg);filter:brightness(.6);opacity:0}}
+@media (prefers-reduced-motion:reduce){#door{display:none}}
+</style>
+<div id="door" hidden aria-hidden="true"><i></i><i></i></div>
+
+<style>
 #login{justify-content:center;padding-left:28px;padding-right:28px}
 #login h1{font-size:34px;color:var(--accent)}
 #login form[hidden]{display:none}
@@ -132,7 +147,7 @@ const opts={
  room:{Polos:'',Hangat:'#f6efe3',Langit:'#e3eff8',Malam:'#171c2b'},
  shape:{Bulat:'18px',Sedang:'10px',Kotak:'3px'}
 };
-let keys=null,roomDocs=[],theme={},chats=[],myPhoto='',people=new Map(),me=null,peer=null,confirmation=null,verifier=null,stopList=null,stopRoom=null;
+let openDoor=false,keys=null,roomDocs=[],theme={},chats=[],myPhoto='',people=new Map(),me=null,peer=null,confirmation=null,verifier=null,stopList=null,stopRoom=null;
 try{theme=JSON.parse(localStorage.getItem('chatid-theme'))||{}}catch(e){}
 
 function apply(){
@@ -186,7 +201,8 @@ $('loginForm').onsubmit=async e=>{
 };
 $('codeForm').onsubmit=async e=>{
  e.preventDefault();
- try{await confirmation.confirm($('code').value.trim())}catch(err){say(explain(err))}
+ openDoor=true;
+ try{await confirmation.confirm($('code').value.trim())}catch(err){openDoor=false;say(explain(err))}
 };
 $('out').onclick=()=>signOut(auth);
 
@@ -284,6 +300,7 @@ onAuthStateChanged(auth,async user=>{
  catch(err){alert('Kunci enkripsi gagal disiapkan. '+explain(err))}
  paint($('myAv'),me,'');watch(me);
  go('home');
+ if(openDoor){openDoor=false;$('door').hidden=false;setTimeout(()=>$('door').hidden=true,1800)}
  stopList=onSnapshot(query(collection(db,'chats'),where('members','array-contains',me)),snap=>{
   chats=snap.docs.map(d=>d.data({serverTimestamps:'estimate'})).sort((a,b)=>(b.updated?.toMillis()||0)-(a.updated?.toMillis()||0));
   chats.forEach(c=>watch(c.members.find(m=>m!==me)));
