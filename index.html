@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
+<!-- ChatID: aplikasi chat web. Seluruh tampilan (CSS), layar (HTML), dan logika (JavaScript) ada di file ini. -->
+<!-- Aturan keamanan database ada di firestore.rules. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ChatID</title>
@@ -10,17 +12,22 @@
 <meta name="apple-mobile-web-app-title" content="ChatID">
 <meta name="claude:search" content="Prototipe aplikasi chat minimalis bernama ChatID. Berisi layar masuk dengan nomor HP, daftar chat, ruang chat, dan pengaturan tema.">
 <style>
+/* Variabel warna. --accent warna utama, --me gelembung sendiri, --them gelembung teman, --room latar chat. */
 :root{--bg:#fff;--fg:#14161a;--mut:#737985;--line:#ebedf0;--accent:#0f7a5f;--me:#0f7a5f;--mefg:#fff;--them:#eef0f2;--room:#fff}
+/* Mode gelap mengikuti pengaturan HP. */
 @media (prefers-color-scheme:dark){:root{--bg:#101214;--fg:#eceef1;--mut:#9097a3;--line:#24272c;--them:#22262b;--room:#101214}}
+/* Matikan animasi jika "Kurangi Gerakan" aktif. */
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--fg);font:16px/1.4 -apple-system,system-ui,sans-serif;height:100dvh}
+/* Setiap layar disembunyikan; hanya yang berkelas "on" yang tampil. env() menjaga jarak dari poni iPhone. */
 .screen{display:none;flex-direction:column;height:100dvh;max-width:560px;margin:auto;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 .screen.on{display:flex}
 header{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}
 header h1{font-size:20px;flex:1}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;min-width:44px}
 input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:22px;padding:10px 16px;min-width:0}
+/* .primary = tombol utama, .note = teks keterangan kecil. */
 .primary{background:var(--accent);color:#fff;border-radius:22px;padding:0 20px;font-weight:600}
 .note{font-size:13px;color:var(--mut)}
 </style>
@@ -28,6 +35,8 @@ input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--l
 <body>
 
 <style>
+/* Animasi pintu: dua daun (elemen i) berputar ke samping. Durasi 2.4s, jeda 0.9s. */
+/* Jika diubah, sesuaikan juga waktu setTimeout di akhir script (3500 ms). */
 #door{position:fixed;inset:0;z-index:9;perspective:1200px;display:flex;pointer-events:none}
 #door[hidden]{display:none}
 #door i{flex:1;position:relative;animation:swingL 2.4s cubic-bezier(.6,0,.35,1) .9s forwards;
@@ -39,24 +48,30 @@ input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--l
  box-shadow:inset 0 0 0 10px #6b3b1a,inset 0 0 0 13px #3f210d,inset 0 0 40px #0006}
 #door i:first-child{transform-origin:left;border-right:1px solid #0004}
 #door i:last-child{transform-origin:right;animation-name:swingR}
+/* Logo ChatID (SVG), separuh di tiap daun pintu. */
 #door i::before{content:'';position:absolute;top:36%;width:80px;height:160px;margin-top:-80px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27160%27%20height%3D%27160%27%20viewBox%3D%270%200%20160%20160%27%3E%3Ccircle%20cx%3D%2780%27%20cy%3D%2780%27%20r%3D%2776%27%20fill%3D%27%230f7a5f%27%20stroke%3D%27%23f3dfb5%27%20stroke-width%3D%276%27/%3E%3Crect%20x%3D%2741%27%20y%3D%2734%27%20width%3D%2778%27%20height%3D%2756%27%20rx%3D%2720%27%20fill%3D%27%23fff%27/%3E%3Cpath%20d%3D%27M54%2082L51%20106L76%2088z%27%20fill%3D%27%23fff%27/%3E%3Cg%20fill%3D%27%230f7a5f%27%3E%3Ccircle%20cx%3D%2761%27%20cy%3D%2762%27%20r%3D%275.5%27/%3E%3Ccircle%20cx%3D%2780%27%20cy%3D%2762%27%20r%3D%275.5%27/%3E%3Ccircle%20cx%3D%2799%27%20cy%3D%2762%27%20r%3D%275.5%27/%3E%3C/g%3E%3Ctext%20x%3D%2780%27%20y%3D%27130%27%20text-anchor%3D%27middle%27%20font-family%3D%27-apple-system%2CHelvetica%2CArial%2Csans-serif%27%20font-size%3D%2725%27%20font-weight%3D%27700%27%20fill%3D%27%23fff%27%3EChatID%3C/text%3E%3C/svg%3E") no-repeat 0 0/160px 160px}
 #door i:first-child::before{right:0}
 #door i:last-child::before{left:0;background-position:100% 0}
+/* Gagang pintu. */
 #door i::after{content:'';position:absolute;top:58%;width:14px;height:64px;border-radius:7px;background:linear-gradient(90deg,#8a6a1f,#f6dc8a,#a9852e);box-shadow:0 2px 6px #0008}
 #door i:first-child::after{right:22px}
 #door i:last-child::after{left:22px}
+/* Gerakan membuka daun kiri dan kanan. */
 @keyframes swingL{75%{opacity:1}to{transform:rotateY(-105deg);filter:brightness(.6);opacity:0}}
 @keyframes swingR{75%{opacity:1}to{transform:rotateY(105deg);filter:brightness(.6);opacity:0}}
 @media (prefers-reduced-motion:reduce){#door{display:none}}
 </style>
+<!-- Pintu pembuka -->
 <div id="door" aria-hidden="true"><i></i><i></i></div>
 
 <style>
+/* Layar masuk */
 #login{justify-content:center;padding-left:28px;padding-right:28px}
 #login h1{font-size:34px;color:var(--accent)}
 #login form[hidden]{display:none}
 #login form{display:flex;flex-direction:column;gap:12px;margin:24px 0 12px}
 </style>
+<!-- Layar 1: masuk dengan nomor HP, lalu kode verifikasi. #captcha dipakai reCAPTCHA Firebase. -->
 <main class="screen" id="login">
   <h1>ChatID</h1>
   <p>Cepat, ringan, sederhana.</p>
@@ -73,6 +88,7 @@ input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--l
 </main>
 
 <style>
+/* Daftar chat dan foto bulat (.av) */
 #list{overflow:auto;flex:1}
 #newChat{display:flex;gap:8px;padding:10px 12px}
 #peer{flex:1}
@@ -82,6 +98,7 @@ input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--l
 .av img{width:100%;height:100%;border-radius:50%;object-fit:cover}
 .row p{color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
 </style>
+<!-- Layar 2: daftar chat dan kolom untuk memulai chat baru -->
 <section class="screen" id="home">
   <header><h1>Chat</h1><button data-go="profile">Profil</button><button data-go="settings">Tema</button></header>
   <form id="newChat"><input id="peer" type="tel" placeholder="Nomor teman, mis. +1 650 555 3435" aria-label="Nomor teman"><button class="primary">Chat</button></form>
@@ -90,6 +107,7 @@ input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--l
 </section>
 
 <style>
+/* Ruang chat dan gelembung pesan (.me = milik sendiri, .sys = pemberitahuan) */
 #msgs{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:8px;background:var(--room)}
 .b{max-width:80%;padding:9px 13px;border-radius:var(--r,18px);background:var(--them);align-self:flex-start;overflow-wrap:anywhere}
 .b.sys{align-self:center;background:none;color:var(--mut);font-size:13px;text-align:center}
@@ -97,6 +115,7 @@ input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--l
 #send{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
 #text{flex:1}
 </style>
+<!-- Layar 3: ruang chat. Tombol gembok menampilkan kode keamanan. -->
 <section class="screen" id="room">
   <header><button data-go="home" aria-label="Kembali">‹</button><div class="av" id="roomAv"></div><h1 id="name"></h1><button id="safety" aria-label="Kode keamanan">🔒</button></header>
   <div id="msgs"></div>
@@ -104,11 +123,13 @@ input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--l
 </section>
 
 <style>
+/* Layar profil */
 #profileForm{display:flex;flex-direction:column;align-items:center;gap:14px;padding:24px 28px}
 #profileForm input[type=text]{width:100%}
 #myAv{width:96px;height:96px;font-size:32px}
 #photoLabel{color:var(--accent);min-height:44px;display:flex;align-items:center;cursor:pointer}
 </style>
+<!-- Layar 4: ubah foto dan nama, serta keluar -->
 <section class="screen" id="profile">
   <header><button data-go="home" aria-label="Kembali">‹</button><h1>Profil</h1></header>
   <form id="profileForm">
@@ -122,11 +143,13 @@ input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--l
 </section>
 
 <style>
+/* Pilihan tema */
 #settings h2{font-size:14px;color:var(--mut);padding:18px 16px 6px;font-weight:600}
 .opts{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px}
 .opts button{border:1px solid var(--line);border-radius:14px;padding:0 14px}
 .opts button[aria-pressed=true]{border:2px solid var(--accent)}
 </style>
+<!-- Layar 5: tema (tombol pilihan dibuat oleh JavaScript) -->
 <section class="screen" id="settings">
   <header><button data-go="home" aria-label="Kembali">‹</button><h1>Tema (Pro)</h1></header>
   <h2>Warna</h2><div class="opts" data-key="color"></div>
@@ -139,6 +162,7 @@ import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-
 import {getAuth,RecaptchaVerifier,signInWithPhoneNumber,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
 import {getFirestore,collection,doc,query,where,orderBy,limitToLast,onSnapshot,writeBatch,serverTimestamp,setDoc} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 
+// Sambungan ke project Firebase. Nilai ini boleh publik; keamanan diatur oleh firestore.rules.
 const app=initializeApp({
   apiKey:'AIzaSyCLJ4YbKogp_9pczyDi44l3h0RkWeisInI',
   authDomain:'chatid-458c0.firebaseapp.com',
@@ -150,15 +174,20 @@ const app=initializeApp({
 const auth=getAuth(app),db=getFirestore(app);
 auth.languageCode='id';
 
+// $ = jalan pintas untuk mengambil elemen berdasarkan id
 const $=id=>document.getElementById(id);
+// Daftar pilihan tema. Tambah warna atau latar baru di sini.
 const opts={
  color:{Hijau:'#0f7a5f',Biru:'#1f5fd1',Ungu:'#7040c4',Merah:'#c0364a'},
  room:{Polos:'',Hangat:'#f6efe3',Langit:'#e3eff8',Malam:'#171c2b'},
  shape:{Bulat:'18px',Sedang:'10px',Kotak:'3px'}
 };
+// Keadaan aplikasi: me = nomor sendiri, peer = nomor lawan chat, people = profil yang dipantau,
+// stopList/stopRoom = fungsi untuk berhenti memantau Firestore.
 let openDoor=false,keys=null,roomDocs=[],theme={},chats=[],myPhoto='',people=new Map(),me=null,peer=null,confirmation=null,verifier=null,stopList=null,stopRoom=null;
 try{theme=JSON.parse(localStorage.getItem('chatid-theme'))||{}}catch(e){}
 
+// Terapkan tema tersimpan ke tampilan
 function apply(){
  const s=document.documentElement.style,c=opts.color[theme.color],bg=opts.room[theme.room],dark=theme.room==='Malam';
  if(c){s.setProperty('--accent',c);s.setProperty('--me',c)}
@@ -167,7 +196,9 @@ function apply(){
  s.setProperty('--r',opts.shape[theme.shape]||'18px');
  document.querySelectorAll('.opts button').forEach(b=>b.setAttribute('aria-pressed',(theme[b.parentNode.dataset.key]||Object.keys(opts[b.parentNode.dataset.key])[0])===b.textContent));
 }
+// Buat elemen HTML. Teks diisi lewat textContent sehingga tidak dijalankan sebagai kode.
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+// Pindah layar; pemantauan pesan dihentikan saat keluar dari ruang chat
 function go(id){
  document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));
  if(id!=='room'&&stopRoom){stopRoom();stopRoom=null}
@@ -178,8 +209,11 @@ function normalize(v){
  if(n.startsWith('0'))n='+62'+n.slice(1);
  return /^\+[1-9]\d{7,14}$/.test(n)?n:null;
 }
+// ID chat sama untuk kedua pihak karena nomor diurutkan
 const chatId=(a,b)=>[a,b].sort().join('_');
+// Tampilkan pesan di layar masuk
 const say=t=>$('err').textContent=t;
+// Ubah kode error Firebase menjadi penjelasan yang mudah dipahami
 function explain(e){
  const m={
   'auth/invalid-phone-number':'Format nomor salah.',
@@ -193,6 +227,7 @@ function explain(e){
  return (m[e.code]||'Gagal.')+' ('+(e.code||e.message)+')';
 }
 
+// Langkah 1 login: minta kode verifikasi
 $('loginForm').onsubmit=async e=>{
  e.preventDefault();
  const phone=normalize($('phone').value);
@@ -208,20 +243,24 @@ $('loginForm').onsubmit=async e=>{
  }catch(err){say(explain(err))}
  btn.disabled=false;
 };
+// Langkah 2 login: periksa kode. openDoor memicu animasi pintu.
 $('codeForm').onsubmit=async e=>{
  e.preventDefault();
  openDoor=true;
  try{await confirmation.confirm($('code').value.trim())}catch(err){openDoor=false;say(explain(err))}
 };
+// Keluar dari akun
 $('out').onclick=()=>signOut(auth);
 
 // profil: {name, photo} per nomor
 const info=n=>people.get(n)?.data||{};
 const label=n=>info(n).name||n;
+// Tampilkan foto; jika belum ada, pakai huruf awal nama atau 2 angka terakhir nomor
 function paint(box,n,photo=info(n).photo){
  if(photo){const i=el('img');i.alt='';i.src=photo;box.replaceChildren(i)}
  else box.textContent=info(n).name?.[0]?.toUpperCase()||n.slice(-2);
 }
+// Pantau profil satu nomor, cukup sekali per nomor
 function watch(n){
  if(people.has(n))return;
  const p={data:{}};people.set(n,p);
@@ -231,23 +270,28 @@ function watch(n){
   if(n===me){$('myName').value=p.data.name||'';myPhoto=p.data.photo||'';paint($('myAv'),me,myPhoto)}
  },()=>{});
 }
+// Gambar ulang daftar chat
 function renderList(){
  $('list').replaceChildren(...chats.map(c=>{
   const other=c.members.find(m=>m!==me),r=el('button','row'),av=el('div','av'),d=el('div');
   paint(av,other);d.append(el('strong','',label(other)),el('p','',c.last));
   r.append(av,d);r.onclick=()=>openRoom(other);return r}));
 }
+// Nama dan foto lawan di bagian atas ruang chat
 function renderPeer(){$('name').textContent=label(peer);paint($('roomAv'),peer)}
 
 
 // ---- enkripsi end-to-end: ECDH P-256 -> HKDF -> AES-GCM ----
 // kunci privat tidak bisa diekspor dan hanya ada di perangkat ini
+// Fungsi bantu: teks <-> byte <-> base64
 const enc=new TextEncoder(),dec=new TextDecoder();
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
 const unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+// Penyimpanan lokal (IndexedDB) untuk kunci
 const idb=new Promise((ok,no)=>{const r=indexedDB.open('chatid',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 async function store(mode,fn){const db_=await idb;return new Promise((ok,no)=>{const t=db_.transaction('kv',mode),r=fn(t.objectStore('kv'));t.oncomplete=()=>ok(r.result);t.onerror=()=>no(t.error)})}
 const load=k=>store('readonly',o=>o.get(k)),save=(k,v)=>store('readwrite',o=>o.put(v,k));
+// Ambil pasangan kunci milik nomor ini; buat baru jika belum ada
 async function loadKeys(phone){
  let k=await load('key:'+phone);
  if(!k){
@@ -257,6 +301,7 @@ async function loadKeys(phone){
  }
  return k;
 }
+// Hitung kunci rahasia bersama dari kunci privat sendiri dan kunci publik lawan
 async function sharedKey(priv,otherPub,id){
  const pub=await crypto.subtle.importKey('raw',unb64(otherPub),{name:'ECDH',namedCurve:'P-256'},false,[]);
  const bits=await crypto.subtle.deriveBits({name:'ECDH',public:pub},priv,256);
@@ -269,6 +314,7 @@ async function remember(phone,pub){
  if(!list.includes(pub)){list.push(pub);await save(k,list)}
  return list;
 }
+// Buka satu pesan. Pesan dengan kunci yang tidak dikenal tidak akan dibuka.
 async function readMessage(m,id,seen){
  if(m.text!=null)return m.text+' (tidak terenkripsi)';
  const mine=m.from===me,own=mine?m.k1:m.k2,other=mine?m.k2:m.k1;
@@ -280,7 +326,9 @@ async function readMessage(m,id,seen){
   return dec.decode(out);
  }catch(e){return '⚠️ Pesan rusak atau diubah'}
 }
+// turn mencegah hasil lama menimpa hasil yang lebih baru
 let turn=0;
+// Buka semua pesan lalu tampilkan
 async function renderRoom(){
  const mine=++turn,other=peer;if(!other||!keys)return;
  const pub=info(other).pub,seen=pub?await remember(other,pub):await load('seen:'+me+':'+other)||[];
@@ -290,6 +338,7 @@ async function renderRoom(){
  if(seen.length>1)items.unshift(el('div','b sys','⚠️ Kunci keamanan teman pernah berubah. Bandingkan kode 🔒.'));
  $('msgs').replaceChildren(...items);$('msgs').scrollTop=$('msgs').scrollHeight;
 }
+// Kode keamanan: sidik jari dari kedua kunci publik, harus sama di dua HP
 $('safety').onclick=async()=>{
  const pub=info(peer).pub;
  if(!pub){alert('Teman belum punya kunci.');return}
@@ -297,6 +346,7 @@ $('safety').onclick=async()=>{
  alert('Kode keamanan (harus sama di kedua HP):\n\n'+[...h.slice(0,12)].map(n=>String(n).padStart(3,'0')).join(' '));
 };
 
+// Dijalankan saat status login berubah: bersihkan data lama, siapkan kunci, pantau daftar chat
 onAuthStateChanged(auth,async user=>{
  stopList?.();stopList=null;
  people.forEach(p=>p.stop?.());people.clear();chats=[];myPhoto='';peer=null;
@@ -318,6 +368,7 @@ onAuthStateChanged(auth,async user=>{
  },err=>alert(explain(err)));
 });
 
+// Buka ruang chat dan pantau 100 pesan terakhir
 function openRoom(other){
  peer=other;go('room');stopRoom?.();watch(other);renderPeer();
  roomDocs=[];$('msgs').replaceChildren();
@@ -339,17 +390,20 @@ $('photo').onchange=async e=>{
  }catch(x){$('profileMsg').textContent='Foto tidak bisa dibaca.'}
  URL.revokeObjectURL(url);e.target.value='';
 };
+// Simpan nama dan foto
 $('profileForm').onsubmit=async e=>{
  e.preventDefault();$('profileMsg').textContent='Menyimpan...';
  try{await setDoc(doc(db,'users',me),{name:$('myName').value.trim(),photo:myPhoto},{merge:true});$('profileMsg').textContent='Tersimpan.'}
  catch(err){$('profileMsg').textContent=explain(err)}
 };
+// Mulai chat dengan nomor lain
 $('newChat').onsubmit=e=>{
  e.preventDefault();
  const n=normalize($('peer').value);
  if(!n||n===me){alert('Masukkan nomor teman yang benar (bukan nomor sendiri).');return}
  $('peer').value='';openRoom(n);
 };
+// Kirim pesan: enkripsi dulu, baru simpan ke Firestore
 $('send').onsubmit=async e=>{
  e.preventDefault();
  const text=$('text').value.trim();if(!text)return;
@@ -370,12 +424,14 @@ $('send').onsubmit=async e=>{
  }catch(err){$('text').value=text;alert(explain(err))}
 };
 
+// Tombol pindah layar dan tombol pilihan tema
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
 document.querySelectorAll('.opts').forEach(box=>Object.keys(opts[box.dataset.key]).forEach(k=>{
  const b=el('button','',k);b.type='button';
  b.onclick=()=>{theme[box.dataset.key]=k;apply();try{localStorage.setItem('chatid-theme',JSON.stringify(theme))}catch(e){}};
  box.append(b)}));
 apply();
+// Sembunyikan pintu setelah animasi selesai
 setTimeout(()=>$('door').hidden=true,3500);
 </script>
 </body>

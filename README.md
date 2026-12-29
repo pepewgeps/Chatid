@@ -1,2 +1,33 @@
-# Chatid
-Aplikasi chat
+# ChatID
+
+Aplikasi chat web yang cepat, ringan, dan sederhana. Masih versi uji coba.
+
+**Alamat:** https://pepewgeps.github.io/Chatid/
+
+## Isi repository
+
+| File | Fungsi |
+|---|---|
+| `index.html` | Seluruh tampilan dan logika aplikasi |
+| `firestore.rules` | Aturan keamanan database |
+| `manifest.json`, `icon-*.png` | Ikon layar utama |
+
+## Fitur
+
+- Login nomor HP (Firebase Authentication)
+- Chat 1-on-1 dengan enkripsi end-to-end
+- Nama dan foto profil
+- Pilihan tema
+- Animasi pintu kayu saat aplikasi dibuka
+
+## Pengaturan Firebase
+
+1. Aktifkan login **Phone** dan izinkan wilayah SMS yang dipakai.
+2. Tambahkan `pepewgeps.github.io` di **Authorized domains**.
+3. Publish `firestore.rules`. Ulangi setiap kali file itu berubah.
+
+## Keterbatasan
+
+- Enkripsi belum diaudit ahli keamanan.
+- Kunci tersimpan di perangkat; ganti perangkat berarti pesan lama tidak bisa dibuka.
+- Nama, foto, nomor, dan waktu kirim tidak dienkripsi.
