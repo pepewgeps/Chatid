@@ -13,7 +13,7 @@
 <meta name="claude:search" content="Prototipe aplikasi chat minimalis bernama ChatID. Berisi layar masuk, rumah berisi pintu tiap teman, daftar pesan, ruang chat, dan pengaturan.">
 <style>
 /* Variabel warna. --accent warna utama, --me gelembung sendiri, --them gelembung teman, --room latar chat. */
-:root{--bg:#f7f1e8;--card:#fff;--fg:#2b1d12;--mut:#8b7a68;--line:#eadfce;--accent:#0f7a5f;--me:#0f7a5f;--mefg:#fff;--them:#fff;--room:#f7f1e8;--wood:repeating-linear-gradient(92deg,#0000 0 7px,#3a1c0830 7px 9px,#0000 9px 19px,#ffd9a018 19px 23px,#0000 23px 31px),linear-gradient(90deg,#8a5229,#a86a38 45%,#7c4722)}
+:root{--bg:#f7f1e8;--card:#fff;--fg:#2b1d12;--mut:#8b7a68;--line:#eadfce;--accent:#a9c5a0;--me:#a9c5a0;--mefg:#22321f;--onaccent:#22321f;--them:#fff;--room:#f7f1e8;--wood:repeating-linear-gradient(92deg,#0000 0 7px,#3a1c0830 7px 9px,#0000 9px 19px,#ffd9a018 19px 23px,#0000 23px 31px),linear-gradient(90deg,#8a5229,#a86a38 45%,#7c4722)}
 /* Mode gelap mengikuti pengaturan HP. */
 @media (prefers-color-scheme:dark){:root{--card:#1b1e22;--bg:#101214;--fg:#eceef1;--mut:#9097a3;--line:#24272c;--them:#22262b;--room:#101214}}
 /* Matikan animasi jika "Kurangi Gerakan" aktif. */
@@ -28,7 +28,7 @@ header h1{font-size:20px;flex:1}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;min-width:44px}
 input{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:22px;padding:10px 16px;min-width:0}
 /* .primary = tombol utama, .note = teks keterangan kecil. */
-.primary{background:var(--accent);color:#fff;border-radius:22px;padding:0 20px;font-weight:600}
+.primary{background:var(--accent);color:var(--onaccent);border-radius:22px;padding:0 20px;font-weight:600}
 .note{font-size:13px;color:var(--mut)}
 </style>
 </head>
@@ -49,7 +49,7 @@ input{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(-
 #door i:first-child{transform-origin:left;border-right:1px solid #0004}
 #door i:last-child{transform-origin:right;animation-name:swingR}
 /* Logo ChatID (SVG), separuh di tiap daun pintu. */
-#door i::before{content:'';position:absolute;top:36%;width:80px;height:160px;margin-top:-80px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27160%27%20height%3D%27160%27%20viewBox%3D%270%200%20160%20160%27%3E%3Ccircle%20cx%3D%2780%27%20cy%3D%2780%27%20r%3D%2776%27%20fill%3D%27%230f7a5f%27%20stroke%3D%27%23f3dfb5%27%20stroke-width%3D%276%27/%3E%3Crect%20x%3D%2741%27%20y%3D%2734%27%20width%3D%2778%27%20height%3D%2756%27%20rx%3D%2720%27%20fill%3D%27%23fff%27/%3E%3Cpath%20d%3D%27M54%2082L51%20106L76%2088z%27%20fill%3D%27%23fff%27/%3E%3Cg%20fill%3D%27%230f7a5f%27%3E%3Ccircle%20cx%3D%2761%27%20cy%3D%2762%27%20r%3D%275.5%27/%3E%3Ccircle%20cx%3D%2780%27%20cy%3D%2762%27%20r%3D%275.5%27/%3E%3Ccircle%20cx%3D%2799%27%20cy%3D%2762%27%20r%3D%275.5%27/%3E%3C/g%3E%3Ctext%20x%3D%2780%27%20y%3D%27130%27%20text-anchor%3D%27middle%27%20font-family%3D%27-apple-system%2CHelvetica%2CArial%2Csans-serif%27%20font-size%3D%2725%27%20font-weight%3D%27700%27%20fill%3D%27%23fff%27%3EChatID%3C/text%3E%3C/svg%3E") no-repeat 0 0/160px 160px}
+#door i::before{content:'';position:absolute;top:36%;width:80px;height:160px;margin-top:-80px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27160%27%20height%3D%27160%27%20viewBox%3D%270%200%20160%20160%27%3E%3Ccircle%20cx%3D%2780%27%20cy%3D%2780%27%20r%3D%2776%27%20fill%3D%27%23a9c5a0%27%20stroke%3D%27%23f3dfb5%27%20stroke-width%3D%276%27/%3E%3Crect%20x%3D%2741%27%20y%3D%2734%27%20width%3D%2778%27%20height%3D%2756%27%20rx%3D%2720%27%20fill%3D%27%23fff%27/%3E%3Cpath%20d%3D%27M54%2082L51%20106L76%2088z%27%20fill%3D%27%23fff%27/%3E%3Cg%20fill%3D%27%2347663f%27%3E%3Ccircle%20cx%3D%2761%27%20cy%3D%2762%27%20r%3D%275.5%27/%3E%3Ccircle%20cx%3D%2780%27%20cy%3D%2762%27%20r%3D%275.5%27/%3E%3Ccircle%20cx%3D%2799%27%20cy%3D%2762%27%20r%3D%275.5%27/%3E%3C/g%3E%3Ctext%20x%3D%2780%27%20y%3D%27130%27%20text-anchor%3D%27middle%27%20font-family%3D%27-apple-system%2CHelvetica%2CArial%2Csans-serif%27%20font-size%3D%2725%27%20font-weight%3D%27700%27%20fill%3D%27%2322321f%27%3EChatID%3C/text%3E%3C/svg%3E") no-repeat 0 0/160px 160px}
 #door i:first-child::before{right:0}
 #door i:last-child::before{left:0;background-position:100% 0}
 /* Gagang pintu. */
@@ -67,7 +67,7 @@ input{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(-
 <style>
 /* Layar masuk */
 #login{justify-content:center;padding-left:28px;padding-right:28px}
-#login h1{font-size:34px;color:var(--accent)}
+#login h1{font-size:34px;color:var(--ink)}
 #login form[hidden]{display:none}
 #login form{display:flex;flex-direction:column;gap:12px;margin:24px 0 12px}
 </style>
@@ -94,9 +94,9 @@ input{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(-
 .scroll{flex:1;overflow:auto}
 nav{display:flex;border-top:1px solid var(--line);flex:none}
 nav button{flex:1;min-height:56px;font-size:13px;color:var(--mut)}
-nav button[aria-current=page]{color:var(--accent);font-weight:700}
+nav button[aria-current=page]{color:var(--ink);font-weight:700}
 /* Foto bulat (.av) */
-.av{width:46px;height:46px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:600;flex:none}
+.av{width:46px;height:46px;border-radius:50%;background:var(--accent);color:var(--onaccent);display:grid;place-items:center;font-weight:600;flex:none}
 .av img{width:100%;height:100%;border-radius:50%;object-fit:cover}
 /* Rumah: satu pintu per teman. .lit = ada pesan baru (cahaya dari celah pintu) */
 #doors{display:grid;grid-template-columns:repeat(3,1fr);gap:18px 14px;padding:14px 22px;align-content:start}
@@ -124,7 +124,7 @@ nav button[aria-current=page]{color:var(--accent);font-weight:700}
 .row .side{font-size:13px;color:var(--mut);text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
 .row .side .badge{position:static;line-height:21px;min-width:21px}
 #home{position:relative}
-#fab{position:absolute;right:22px;bottom:calc(env(safe-area-inset-bottom) + 74px);width:56px;height:56px;border-radius:50%;background:var(--accent);color:#fff;font-size:30px;box-shadow:0 4px 14px #0004}
+#fab{position:absolute;right:22px;bottom:calc(env(safe-area-inset-bottom) + 74px);width:56px;height:56px;border-radius:50%;background:var(--accent);color:var(--onaccent);font-size:30px;box-shadow:0 4px 14px #0004}
 #newChat{display:flex;gap:8px;padding:16px}
 #peer{flex:1}
 </style>
@@ -156,7 +156,7 @@ nav button[aria-current=page]{color:var(--accent);font-weight:700}
 /* Ikon status berbentuk pintu (lihat fungsi tick) */
 .tick{display:inline-flex;gap:1px;vertical-align:-2px;margin-left:4px}
 .tick svg{width:13px;height:15px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linejoin:round}
-.tick.read{color:#8fd8ff;opacity:1}
+.tick.read{color:#1d5c99;opacity:1}
 .row .tick{margin:0 5px 0 0}.row .tick.read{color:#1f7fd1}
 .b.me{background:var(--me);color:var(--mefg);align-self:flex-end}
 #room header{background:var(--wood);color:#fff}
@@ -165,7 +165,7 @@ nav button[aria-current=page]{color:var(--accent);font-weight:700}
 #room header h1{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:18px;padding-left:4px}
 #send{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
 #text{flex:1}
-#attach{display:grid;place-items:center;min-width:44px;font-size:26px;color:var(--accent);cursor:pointer}
+#attach{display:grid;place-items:center;min-width:44px;font-size:26px;color:var(--ink);cursor:pointer}
 .b img{display:block;max-width:100%;max-height:320px;border-radius:10px;cursor:pointer}
 /* Penampil foto layar penuh: dipakai untuk pratinjau sebelum kirim dan melihat foto */
 #viewer{position:fixed;inset:0;z-index:8;background:#000e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px)}
@@ -209,7 +209,7 @@ nav button[aria-current=page]{color:var(--accent);font-weight:700}
 #profileForm{display:flex;flex-direction:column;align-items:center;gap:14px;padding:24px 28px}
 #profileForm input[type=text]{width:100%}
 #myAv{width:96px;height:96px;font-size:32px}
-#photoLabel{color:var(--accent);min-height:44px;display:flex;align-items:center;cursor:pointer}
+#photoLabel{color:var(--ink);min-height:44px;display:flex;align-items:center;cursor:pointer}
 </style>
 <!-- Layar Pengaturan: pintu masuk ke profil, tema, privasi, Pro, dan keluar -->
 <section class="screen" id="menu">
@@ -292,14 +292,16 @@ nav button[aria-current=page]{color:var(--accent);font-weight:700}
    Pintu pembuka (#door) sengaja tidak diubah. Hapus blok ini untuk kembali ke gaya lama. */
 :root{--bg:#e8e2d9;--card:#e8e2d9;--room:#e8e2d9;--them:#e8e2d9;--line:#0000;--mut:#6f6152;--fg:#2b1d12;--sl:#fffffbd9;--sd:#b4a99899}
 @media (prefers-color-scheme:dark){:root{--bg:#24211e;--card:#24211e;--room:#24211e;--them:#24211e;--fg:#eee8e0;--mut:#aca093;--sl:#ffffff12;--sd:#00000080}}
-*{--up:-5px -5px 11px var(--sl),5px 5px 11px var(--sd);--up-s:-3px -3px 6px var(--sl),3px 3px 6px var(--sd);--in:inset 3px 3px 7px var(--sd),inset -3px -3px 7px var(--sl)}
+/* versi pekat dari warna aksen, agar teksnya tetap terbaca di atas latar terang */
+*{--ink:color-mix(in srgb,var(--accent) 50%,var(--fg));
+  --up:-5px -5px 11px var(--sl),5px 5px 11px var(--sd);--up-s:-3px -3px 6px var(--sl),3px 3px 6px var(--sd);--in:inset 3px 3px 7px var(--sd),inset -3px -3px 7px var(--sl)}
 header,nav,#send{border:0}
 /* tombol timbul; tertekan saat disentuh */
 header button,.opts button,.filebtn,#attach,#safety{box-shadow:var(--up-s);border:0;border-radius:14px;background:var(--bg)}
 button:active,.filebtn:active,#attach:active{box-shadow:var(--in)!important}
 button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .primary,#fab{box-shadow:var(--up-s)}
-.opts button[aria-pressed=true]{border:0;box-shadow:var(--in);color:var(--accent);font-weight:700}
+.opts button[aria-pressed=true]{border:0;box-shadow:var(--in);color:var(--ink);font-weight:700}
 /* kolom isian cekung */
 input:not([type=color]):not([type=checkbox]):not([type=file]){border:0;box-shadow:var(--in);background:var(--bg)}
 /* baris menu dan daftar chat jadi kartu timbul */
@@ -350,7 +352,7 @@ auth.languageCode='id';
 const $=id=>document.getElementById(id);
 // Daftar pilihan tema. Tambah warna atau latar baru di sini.
 const opts={
- color:{Hijau:'#0f7a5f',Biru:'#1f5fd1',Ungu:'#7040c4',Merah:'#c0364a'},
+ color:{Sage:'#a9c5a0','Biru lembut':'#a9c4e2',Lavender:'#c6b7e2','Merah muda':'#e9b8c0'},
  room:{Polos:'',Hangat:'#f6efe3',Langit:'#e3eff8',Malam:'#171c2b'},
  shape:{Bulat:'18px',Sedang:'10px',Kotak:'3px'}
 };
@@ -367,7 +369,7 @@ function apply(){
  const mine=theme.me||accent;
  const bg=theme.bg||opts.room[theme.room];
  const them=theme.them||(bg?(readable(bg)==='#fff'?'#2b3346':'#fff'):'');
- set('--accent',accent);
+ set('--accent',accent);set('--onaccent',accent?readable(accent):'');
  set('--me',mine);set('--mefg',mine?readable(mine):'');
  set('--them',them);set('--themfg',them?readable(them):'');
  set('--room',bg);set('--r',opts.shape[theme.shape]||'18px');
