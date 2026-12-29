@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ChatID</title>
-<meta name="claude:search" content="Prototipe aplikasi chat minimalis bernama ChatID. Berisi layar masuk dengan nomor HP, daftar chat, ruang chat dengan gelembung pesan, dan pengaturan tema. Semua data hanya contoh.">
+<meta name="claude:search" content="Prototipe aplikasi chat minimalis bernama ChatID. Berisi layar masuk dengan nomor HP, daftar chat, ruang chat, dan pengaturan tema.">
 <style>
 :root{--bg:#fff;--fg:#14161a;--mut:#737985;--line:#ebedf0;--accent:#0f7a5f;--me:#0f7a5f;--mefg:#fff;--them:#eef0f2;--room:#fff}
 @media (prefers-color-scheme:dark){:root{--bg:#101214;--fg:#eceef1;--mut:#9097a3;--line:#24272c;--them:#22262b;--room:#101214}}
@@ -26,6 +26,7 @@ input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--l
 <style>
 #login{justify-content:center;padding-left:28px;padding-right:28px}
 #login h1{font-size:34px;color:var(--accent)}
+#login form[hidden]{display:none}
 #login form{display:flex;flex-direction:column;gap:12px;margin:24px 0 12px}
 </style>
 <main class="screen on" id="login">
@@ -35,20 +36,28 @@ input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--l
     <input id="phone" type="tel" inputmode="tel" placeholder="Nomor HP, mis. +62 812 0000 0000" aria-label="Nomor HP">
     <button class="primary">Masuk</button>
   </form>
-  <p class="note" id="err">Demo: isi nomor apa saja. Tidak ada SMS dan nomor tidak dikirim ke mana pun.</p>
+  <form id="codeForm" hidden>
+    <input id="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Kode 6 angka" aria-label="Kode verifikasi">
+    <button class="primary">Verifikasi</button>
+  </form>
+  <div id="captcha"></div>
+  <p class="note" id="err" role="status">Versi uji coba: masuk dengan nomor uji yang sudah didaftarkan.</p>
 </main>
 
 <style>
-#list{overflow:auto}
+#list{overflow:auto;flex:1}
+#newChat{display:flex;gap:8px;padding:10px 12px}
+#peer{flex:1}
 .row{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:12px 16px}
 .av{width:46px;height:46px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:600;flex:none}
 .row div:last-child{min-width:0;flex:1}
 .row p{color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
 </style>
 <section class="screen" id="home">
-  <header><h1>Chat</h1><button data-go="settings">Tema</button></header>
+  <header><h1>Chat</h1><button data-go="settings">Tema</button><button id="out">Keluar</button></header>
+  <form id="newChat"><input id="peer" type="tel" placeholder="Nomor teman, mis. +1 650 555 3435" aria-label="Nomor teman"><button class="primary">Chat</button></form>
   <div id="list"></div>
-  <p class="note" style="padding:12px 16px">Prototipe dengan data contoh. Belum terenkripsi dan belum terkirim ke orang lain.</p>
+  <p class="note" style="padding:12px 16px"><span id="who"></span> Versi uji coba: pesan belum terenkripsi end-to-end.</p>
 </section>
 
 <style>
@@ -61,7 +70,7 @@ input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--l
 <section class="screen" id="room">
   <header><button data-go="home" aria-label="Kembali">‹</button><h1 id="name"></h1></header>
   <div id="msgs"></div>
-  <form id="send"><input id="text" placeholder="Tulis pesan" autocomplete="off" aria-label="Pesan"><button class="primary">Kirim</button></form>
+  <form id="send"><input id="text" maxlength="2000" placeholder="Tulis pesan" autocomplete="off" aria-label="Pesan"><button class="primary">Kirim</button></form>
 </section>
 
 <style>
@@ -77,59 +86,129 @@ input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--l
   <h2>Gelembung</h2><div class="opts" data-key="shape"></div>
 </section>
 
-<script>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
+import {getAuth,RecaptchaVerifier,signInWithPhoneNumber,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
+import {getFirestore,collection,doc,query,where,orderBy,limitToLast,onSnapshot,writeBatch,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
+
+const app=initializeApp({
+  apiKey:'AIzaSyCLJ4YbKogp_9pczyDi44l3h0RkWeisInI',
+  authDomain:'chatid-458c0.firebaseapp.com',
+  projectId:'chatid-458c0',
+  storageBucket:'chatid-458c0.firebasestorage.app',
+  messagingSenderId:'387837123578',
+  appId:'1:387837123578:web:d65ca275bea3352a9ea243'
+});
+const auth=getAuth(app),db=getFirestore(app);
+auth.languageCode='id';
+
 const $=id=>document.getElementById(id);
-const chats=[
- {n:'Ayu',m:[[0,'Halo, sudah coba ChatID?'],[1,'Baru saja. Ringan juga.']]},
- {n:'Budi',m:[[0,'Nanti sore bisa telepon?']]},
- {n:'Tim Proyek',m:[[0,'Desain baru sudah siap dicek.']]}
-];
 const opts={
  color:{Hijau:'#0f7a5f',Biru:'#1f5fd1',Ungu:'#7040c4',Merah:'#c0364a'},
  room:{Polos:'',Hangat:'#f6efe3',Langit:'#e3eff8',Malam:'#171c2b'},
  shape:{Bulat:'18px',Sedang:'10px',Kotak:'3px'}
 };
-let theme={},cur=0,screen='login';
+let theme={},me=null,peer=null,confirmation=null,verifier=null,stopList=null,stopRoom=null;
 try{theme=JSON.parse(localStorage.getItem('chatid-theme'))||{}}catch(e){}
+
 function apply(){
- const s=document.documentElement.style,c=opts.color[theme.color],bg=opts.room[theme.room];
+ const s=document.documentElement.style,c=opts.color[theme.color],bg=opts.room[theme.room],dark=theme.room==='Malam';
  if(c){s.setProperty('--accent',c);s.setProperty('--me',c)}
- if(bg){s.setProperty('--room',bg);s.setProperty('--them',theme.room==='Malam'?'#2b3346':'#fff');$('msgs').style.color=theme.room==='Malam'?'#eee':'#14161a'}
+ if(bg){s.setProperty('--room',bg);s.setProperty('--them',dark?'#2b3346':'#fff');$('msgs').style.color=dark?'#eee':'#14161a'}
  else{s.removeProperty('--room');s.removeProperty('--them');$('msgs').style.color=''}
  s.setProperty('--r',opts.shape[theme.shape]||'18px');
  document.querySelectorAll('.opts button').forEach(b=>b.setAttribute('aria-pressed',(theme[b.parentNode.dataset.key]||Object.keys(opts[b.parentNode.dataset.key])[0])===b.textContent));
 }
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
-function renderList(){
- $('list').replaceChildren(...chats.map((c,i)=>{
-  const r=el('button','row'),d=el('div');
-  d.append(el('strong','',c.n),el('p','',c.m.at(-1)[1]));
-  r.append(el('div','av',c.n[0]),d);r.onclick=()=>{cur=i;go('room')};return r}));
-}
-function renderRoom(){
- $('name').textContent=chats[cur].n;
- $('msgs').replaceChildren(...chats[cur].m.map(([me,t])=>el('div',me?'b me':'b',t)));
- $('msgs').scrollTop=$('msgs').scrollHeight;
-}
 function go(id){
- screen=id;document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));
- if(id==='home')renderList();if(id==='room')renderRoom();
+ document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));
+ if(id!=='room'&&stopRoom){stopRoom();stopRoom=null}
 }
+// 08xx dianggap nomor Indonesia
+function normalize(v){
+ let n=v.replace(/[\s\-().]/g,'');
+ if(n.startsWith('0'))n='+62'+n.slice(1);
+ return /^\+[1-9]\d{7,14}$/.test(n)?n:null;
+}
+const chatId=(a,b)=>[a,b].sort().join('_');
+const say=t=>$('err').textContent=t;
+function explain(e){
+ const m={
+  'auth/invalid-phone-number':'Format nomor salah.',
+  'auth/invalid-verification-code':'Kode salah.',
+  'auth/unauthorized-domain':'Domain ini belum ditambahkan di Authorized domains.',
+  'auth/operation-not-allowed':'Login Phone belum aktif, atau wilayah nomor ini belum diizinkan (SMS region policy).',
+  'auth/billing-not-enabled':'Nomor ini bukan nomor uji. SMS asli butuh paket Blaze.',
+  'auth/too-many-requests':'Terlalu banyak percobaan. Coba lagi nanti.',
+  'permission-denied':'Akses ditolak. Cek aturan Firestore.'
+ };
+ return (m[e.code]||'Gagal.')+' ('+(e.code||e.message)+')';
+}
+
+$('loginForm').onsubmit=async e=>{
+ e.preventDefault();
+ const phone=normalize($('phone').value);
+ if(!phone){say('Tulis nomor lengkap, mis. +62 812 0000 0000.');return}
+ const btn=e.target.querySelector('button');btn.disabled=true;say('Memproses...');
+ try{
+  verifier??=new RecaptchaVerifier(auth,'captcha',{size:'invisible'});
+  confirmation=await signInWithPhoneNumber(auth,phone,verifier);
+  $('codeForm').hidden=false;say('Masukkan kode verifikasi.');$('code').focus();
+ }catch(err){say(explain(err));verifier?.clear();verifier=null;$('captcha').replaceChildren()}
+ btn.disabled=false;
+};
+$('codeForm').onsubmit=async e=>{
+ e.preventDefault();
+ try{await confirmation.confirm($('code').value.trim())}catch(err){say(explain(err))}
+};
+$('out').onclick=()=>signOut(auth);
+
+onAuthStateChanged(auth,user=>{
+ stopList?.();stopList=null;
+ me=user?.phoneNumber||null;
+ $('list').replaceChildren();$('msgs').replaceChildren();
+ if(!me){$('codeForm').hidden=true;$('code').value='';go('login');return}
+ $('who').textContent='Kamu: '+me+'.';
+ go('home');
+ stopList=onSnapshot(query(collection(db,'chats'),where('members','array-contains',me)),snap=>{
+  const chats=snap.docs.map(d=>d.data({serverTimestamps:'estimate'})).sort((a,b)=>(b.updated?.toMillis()||0)-(a.updated?.toMillis()||0));
+  $('list').replaceChildren(...chats.map(c=>{
+   const other=c.members.find(m=>m!==me),r=el('button','row'),d=el('div');
+   d.append(el('strong','',other),el('p','',c.last));
+   r.append(el('div','av',other.slice(-2)),d);r.onclick=()=>openRoom(other);return r}));
+ },err=>alert(explain(err)));
+});
+
+function openRoom(other){
+ peer=other;go('room');stopRoom?.();
+ $('name').textContent=other;$('msgs').replaceChildren();
+ stopRoom=onSnapshot(query(collection(db,'chats',chatId(me,other),'messages'),orderBy('at'),limitToLast(100)),snap=>{
+  $('msgs').replaceChildren(...snap.docs.map(d=>{const m=d.data();return el('div',m.from===me?'b me':'b',m.text)}));
+  $('msgs').scrollTop=$('msgs').scrollHeight;
+ },err=>alert(explain(err)));
+}
+$('newChat').onsubmit=e=>{
+ e.preventDefault();
+ const n=normalize($('peer').value);
+ if(!n||n===me){alert('Masukkan nomor teman yang benar (bukan nomor sendiri).');return}
+ $('peer').value='';openRoom(n);
+};
+$('send').onsubmit=async e=>{
+ e.preventDefault();
+ const text=$('text').value.trim();if(!text)return;
+ $('text').value='';
+ const id=chatId(me,peer),batch=writeBatch(db);
+ batch.set(doc(db,'chats',id),{members:[me,peer].sort(),last:text,updated:serverTimestamp()});
+ batch.set(doc(collection(db,'chats',id,'messages')),{from:me,text,at:serverTimestamp()});
+ try{await batch.commit()}catch(err){$('text').value=text;alert(explain(err))}
+};
+
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
 document.querySelectorAll('.opts').forEach(box=>Object.keys(opts[box.dataset.key]).forEach(k=>{
  const b=el('button','',k);b.type='button';
  b.onclick=()=>{theme[box.dataset.key]=k;apply();try{localStorage.setItem('chatid-theme',JSON.stringify(theme))}catch(e){}};
  box.append(b)}));
-$('loginForm').onsubmit=e=>{e.preventDefault();
- if($('phone').value.replace(/\D/g,'').length<8){$('err').textContent='Masukkan minimal 8 angka.';return}
- go('home')};
-$('send').onsubmit=e=>{e.preventDefault();const t=$('text').value.trim();if(!t)return;
- chats[cur].m.push([1,t]);$('text').value='';renderRoom()};
-function start(d){
- if(d.chats){chats.splice(0,chats.length,...d.chats);cur=d.cur;apply();go(d.screen)}else apply();
-}
-window.claude?.hot?.snapshot(()=>({chats,cur,screen}));
-window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+apply();
 </script>
 </body>
 </html>

@@ -1,0 +1,31 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function me() { return request.auth.token.phone_number; }
+
+    match /chats/{chatId} {
+      allow read: if request.auth != null && me() in resource.data.members;
+      allow create, update: if request.auth != null
+        && me() in request.resource.data.members
+        && request.resource.data.members.size() == 2
+        && request.resource.data.members[0] != request.resource.data.members[1]
+        && chatId == request.resource.data.members[0] + '_' + request.resource.data.members[1]
+        && request.resource.data.keys().hasOnly(['members', 'last', 'updated'])
+        && request.resource.data.last is string
+        && request.resource.data.last.size() <= 2000
+        && request.resource.data.updated == request.time;
+
+      match /messages/{messageId} {
+        allow read: if request.auth != null && me() in chatId.split('_');
+        allow create: if request.auth != null
+          && me() in chatId.split('_')
+          && request.resource.data.keys().hasOnly(['from', 'text', 'at'])
+          && request.resource.data.from == me()
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 2000
+          && request.resource.data.at == request.time;
+      }
+    }
+  }
+}
