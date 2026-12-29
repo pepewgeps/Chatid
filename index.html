@@ -30,12 +30,21 @@ input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--l
 <style>
 #door{position:fixed;inset:0;z-index:9;perspective:1200px;display:flex;pointer-events:none}
 #door[hidden]{display:none}
-#door i{flex:1;position:relative;background:var(--accent);filter:brightness(1);animation:swingL 1.3s cubic-bezier(.65,0,.35,1) .35s forwards}
+#door i{flex:1;position:relative;animation:swingL 2.4s cubic-bezier(.6,0,.35,1) .9s forwards;
+ /* serat kayu */
+ background:
+  repeating-linear-gradient(92deg,#0000 0 7px,#3a1c0833 7px 9px,#0000 9px 19px,#ffd9a01f 19px 23px,#0000 23px 31px),
+  repeating-linear-gradient(88deg,#0000 0 41px,#2a130540 41px 43px,#0000 43px 67px),
+  linear-gradient(90deg,#8a5229,#a86a38 45%,#7c4722);
+ box-shadow:inset 0 0 0 10px #6b3b1a,inset 0 0 0 13px #3f210d,inset 0 0 40px #0006}
 #door i:first-child{transform-origin:left;border-right:1px solid #0004}
 #door i:last-child{transform-origin:right;animation-name:swingR}
-#door i::after{content:'';position:absolute;top:50%;width:10px;height:56px;margin-top:-28px;border-radius:5px;background:#fff;opacity:.85}
-#door i:first-child::after{right:14px}
-#door i:last-child::after{left:14px}
+#door i::before{content:'';position:absolute;top:36%;width:80px;height:160px;margin-top:-80px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27160%27%20height%3D%27160%27%20viewBox%3D%270%200%20160%20160%27%3E%3Ccircle%20cx%3D%2780%27%20cy%3D%2780%27%20r%3D%2776%27%20fill%3D%27%230f7a5f%27%20stroke%3D%27%23f3dfb5%27%20stroke-width%3D%276%27/%3E%3Crect%20x%3D%2741%27%20y%3D%2734%27%20width%3D%2778%27%20height%3D%2756%27%20rx%3D%2720%27%20fill%3D%27%23fff%27/%3E%3Cpath%20d%3D%27M54%2082L51%20106L76%2088z%27%20fill%3D%27%23fff%27/%3E%3Cg%20fill%3D%27%230f7a5f%27%3E%3Ccircle%20cx%3D%2761%27%20cy%3D%2762%27%20r%3D%275.5%27/%3E%3Ccircle%20cx%3D%2780%27%20cy%3D%2762%27%20r%3D%275.5%27/%3E%3Ccircle%20cx%3D%2799%27%20cy%3D%2762%27%20r%3D%275.5%27/%3E%3C/g%3E%3Ctext%20x%3D%2780%27%20y%3D%27130%27%20text-anchor%3D%27middle%27%20font-family%3D%27-apple-system%2CHelvetica%2CArial%2Csans-serif%27%20font-size%3D%2725%27%20font-weight%3D%27700%27%20fill%3D%27%23fff%27%3EChatID%3C/text%3E%3C/svg%3E") no-repeat 0 0/160px 160px}
+#door i:first-child::before{right:0}
+#door i:last-child::before{left:0;background-position:100% 0}
+#door i::after{content:'';position:absolute;top:58%;width:14px;height:64px;border-radius:7px;background:linear-gradient(90deg,#8a6a1f,#f6dc8a,#a9852e);box-shadow:0 2px 6px #0008}
+#door i:first-child::after{right:22px}
+#door i:last-child::after{left:22px}
 @keyframes swingL{75%{opacity:1}to{transform:rotateY(-105deg);filter:brightness(.6);opacity:0}}
 @keyframes swingR{75%{opacity:1}to{transform:rotateY(105deg);filter:brightness(.6);opacity:0}}
 @media (prefers-reduced-motion:reduce){#door{display:none}}
@@ -300,7 +309,7 @@ onAuthStateChanged(auth,async user=>{
  catch(err){alert('Kunci enkripsi gagal disiapkan. '+explain(err))}
  paint($('myAv'),me,'');watch(me);
  go('home');
- if(openDoor){openDoor=false;$('door').hidden=false;setTimeout(()=>$('door').hidden=true,1800)}
+ if(openDoor){openDoor=false;$('door').hidden=false;setTimeout(()=>$('door').hidden=true,3500)}
  stopList=onSnapshot(query(collection(db,'chats'),where('members','array-contains',me)),snap=>{
   chats=snap.docs.map(d=>d.data({serverTimestamps:'estimate'})).sort((a,b)=>(b.updated?.toMillis()||0)-(a.updated?.toMillis()||0));
   chats.forEach(c=>watch(c.members.find(m=>m!==me)));
